@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1c2541" />
-  <title>PokéVault Scanner v1.4.1</title>
+  <title>PokéVault Scanner v1.4.2</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
@@ -15,7 +15,7 @@
     <div class="brand">
       <img src="./icons/icon-192.svg" class="pk-ico pk-ico-lg" alt="PokéVault" />
       <h1>PokéVault</h1>
-      <span class="version-badge" id="appVersionBadge">v1.4.1</span>
+      <span class="version-badge" id="appVersionBadge">v1.4.2</span>
     </div>
     <div class="vault-status" id="persistStatus">
       <img src="./icons/masterball.svg" class="pk-ico" alt="" />
@@ -30,23 +30,29 @@
     <!-- PESTAÑA 1: ESCÁNER -->
     <section id="tab-scanner" class="tab-panel active">
       <div class="card-box">
-        <div class="section-title">
-          <img src="./icons/nav-scanner.svg" class="pk-ico" alt="" />
-          <span>Escáner de Cartas</span>
+        <div class="section-title" style="justify-content:space-between; flex-wrap:wrap;">
+          <span style="display:inline-flex;align-items:center;gap:8px;">
+            <img src="./icons/nav-scanner.svg" class="pk-ico" alt="" />
+            <span>Escáner Automático en Vivo</span>
+          </span>
+          <button type="button" class="tactile-btn pressed" id="btnToggleAutoScan" style="padding:6px 12px;font-size:0.76rem;">
+            ⚡ Auto-Escáner: ON
+          </button>
         </div>
-        <p class="helper-text">Coloca tu carta dentro del marco amarillo y hazle una foto o súbela desde tu galería.</p>
+        <p class="helper-text">Encuadra la carta en el marco: la cámara la detectará, sacará la foto y rellenará sus datos sola (100% gratis).</p>
 
         <div class="camera-wrapper">
           <video id="cameraFeed" autoplay playsinline muted></video>
           <img id="previewImg" alt="Vista previa carta" style="display:none;" />
           <div class="card-guide" id="cardGuide"></div>
-          <div class="guide-label" id="guideLabel">Encuadra tu carta aquí</div>
+          <div class="scan-laser" id="scanLaser"></div>
+          <div class="guide-label" id="guideLabel">Iniciando visión automática...</div>
         </div>
 
         <div class="btn-row">
           <button type="button" class="btn-primary" id="btnCapture">
             <img src="./icons/pokeball.svg" class="pk-ico" alt="" />
-            <span>¡Hacer Foto!</span>
+            <span>Foto Manual</span>
           </button>
           <label class="btn-secondary btn-label" for="fileInput">
             <img src="./icons/nav-album.svg" class="pk-ico" alt="" />
@@ -55,10 +61,10 @@
           <input type="file" id="fileInput" accept="image/*" capture="environment" hidden />
         </div>
         <div class="btn-row" id="retakeRow" style="display:none;">
-          <button type="button" class="btn-secondary" id="btnRetake">🔄 Repetir Foto</button>
+          <button type="button" class="btn-secondary" id="btnRetake">🔄 Escanear Otra Carta</button>
           <button type="button" class="btn-magic" id="btnAutoAnalyze">
             <img src="./icons/badge-brillante.svg" class="pk-ico" alt="" />
-            <span>Leer con IA</span>
+            <span>Re-leer Carta</span>
           </button>
         </div>
       </div>
@@ -334,14 +340,10 @@
       </div>
 
       <div class="card-box">
-        <div class="section-title">🤖 API Key Gemini (Opcional)</div>
+        <div class="section-title">🆓 Escáner 100% Gratuito y Sin Claves</div>
         <p class="helper-text">
-          Para rellenar los datos automáticamente desde la foto con inteligencia artificial, pega tu API key de Google AI Studio.
+          El reconocimiento visual funciona directamente en tu dispositivo mediante visión artificial local (OCR) + Pokédex TCG oficial, sin necesidad de suscripciones ni API keys.
         </p>
-        <div class="search-bar">
-          <input type="password" id="geminiApiKey" placeholder="AIzaSy..." />
-          <button type="button" class="btn-primary" id="btnSaveApiKey" style="width:auto;">Guardar</button>
-        </div>
       </div>
 
       <div class="card-box">
@@ -367,7 +369,7 @@
       </div>
 
       <div class="card-box" style="text-align:center; font-size:0.84rem; color:var(--muted); font-weight:700;">
-        PokéVault Scanner · Edición Entrenador · <strong style="color:var(--yellow);">v1.4.1</strong>
+        PokéVault Scanner · Edición Entrenador · <strong style="color:var(--yellow);">v1.4.2</strong>
       </div>
     </section>
   </main>
@@ -456,6 +458,7 @@
   </div>
 
   <canvas id="captureCanvas" hidden></canvas>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

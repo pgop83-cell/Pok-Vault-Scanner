@@ -1,12 +1,11 @@
-# PokéVault Scanner (`v1.4.1` - Corrección del Bucle de Comprobación de Versión)
+# PokéVault Scanner (`v1.4.2` - Escáner Automático en Vivo 100% Gratuito)
 
-Aplicación Web Progresiva (PWA) para jóvenes entrenadores: escanea cartas Pokémon con la cámara del dispositivo, consulta su valoración en **Euros (€)**, agrupa tu colección y ordénala con botones táctiles por **Puntos de Vida (PS)** o **Precio**.
+Aplicación Web Progresiva (PWA) para jóvenes entrenadores: apunta con la cámara a una carta Pokémon y la app la detectará, fotografiará e identificará automáticamente (nombre, tipo, PS y precio en euros) sin API keys ni costes.
 
-## Novedades en `v1.4.1`
-- **Fin del bucle de comprobación de versión:** Si `VERSION` coincide con `APP_VERSION` (`v1.4.1`), la app detiene inmediatamente la comprobación, limpia únicamente cachés obsoletas y evita cualquier recarga o búsqueda adicional.
-- **Protección anti-bucle en recargas (`sessionStorage`):** Si se detecta una versión nueva, aplica una única recarga controlada para evitar bucles infinitos incluso ante cachés intermedias del navegador o del Service Worker.
-- **Comprobación manual inteligente en Ajustes:** El botón **Buscar Actualización y Limpiar Caché** verifica primero si existe una versión superior; si ya estás en la última versión, muestra confirmación en pantalla sin recargar la página.
+## Novedades en `v1.4.2`
+- **Detección Automática en Vivo (Manos Libres):** Al encuadrar una carta dentro del marco guía y mantenerla estable ~1 segundo, la cámara dispara la captura automáticamente sin pulsar ningún botón. Incluye interruptor rápido **⚡ Auto-Escáner: ON/OFF**.
+- **Identificación 100% Gratuita y Sin Claves (`Tesseract.js` + Pokédex TCG):** Elimina por completo la necesidad de API Key de Gemini. Lee el encabezado de la carta directamente en el dispositivo (nombre y PS) y consulta al instante la base pública de Pokémon TCG para rellenar tipo, colección, número y precio en euros (€).
+- **Lectura Automática también desde Galería o Foto Manual:** Tanto al subir una imagen de la galería como al usar **Foto Manual**, lanza el reconocimiento gratuito automáticamente.
 
-## Novedades anteriores (`v1.4.0`)
-- **Botones Pulsadores de Ordenación (`pressed`):** 5 botones táctiles tipo consola para ordenar por **Más Vida PS ↑**, **Menos Vida PS ↓**, **Más Caras € ↑**, **Más Baratas € ↓** y **Más recientes**.
-- **26 Iconos Personalizados Temática Pokémon en `/icons`:** Incluye Poké Balls, energías elementales, categorías, navegación, estadísticas y medallas.
+## Novedades anteriores (`v1.4.1`)
+- **Fin del bucle de comprobación de versión:** Detiene la búsqueda de actualizaciones en cuanto detecta que ya se está ejecutando la última versión.

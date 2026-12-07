@@ -770,3 +770,30 @@ nav.bottom-nav {
 .modal h3 { color: var(--red); font-size: 1.15rem; margin-bottom: 8px; }
 .modal.edit-modal h3 { color: var(--yellow); }
 .modal p { font-size: 0.9rem; color: var(--muted); line-height: 1.45; margin-bottom: 12px; }
+
+.card-guide.detecting {
+  border-color: #06d6a0;
+  border-style: solid;
+  box-shadow: 0 0 0 9999px rgba(6, 11, 25, 0.35), 0 0 24px rgba(6, 214, 160, 0.65);
+}
+
+.scan-laser {
+  position: absolute;
+  width: 62%;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #06d6a0, #ffcb05, #06d6a0, transparent);
+  box-shadow: 0 0 12px #06d6a0;
+  border-radius: 999px;
+  pointer-events: none;
+  display: none;
+  animation: sweepLaser 2s infinite ease-in-out;
+}
+
+.scan-laser.active {
+  display: block;
+}
+
+@keyframes sweepLaser {
+  0%, 100% { transform: translateY(-115px); opacity: 0.7; }
+  50% { transform: translateY(115px); opacity: 1; }
+}

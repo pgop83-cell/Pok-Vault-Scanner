@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'pokevault-cache-';
-const CACHE_NAME = 'pokevault-cache-v1.4.1';
+const CACHE_NAME = 'pokevault-cache-v1.4.2';
 const ASSETS = [
   './',
   './index.html',
@@ -73,7 +73,20 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  if (url.origin !== location.origin) return;
+  if (url.origin !== location.origin) {
+    if (url.hostname.includes('jsdelivr.net') || url.hostname.includes('tesseract')) {
+      event.respondWith(
+        caches.match(event.request).then((cached) => cached || fetch(event.request).then((netRes) => {
+          if (netRes && netRes.ok) {
+            const copy = netRes.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return netRes;
+        }))
+      );
+    }
+    return;
+  }
 
   const isDocOrScript =
     event.request.mode === 'navigate' ||

@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.4.1';
+const APP_VERSION = 'v1.4.2';
 const DB_NAME = 'PokeVaultDeviceDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'cards';
@@ -305,6 +305,123 @@ function clearAllCardsFromDB() {
   });
 }
 
+let autoScanEnabled = localStorage.getItem('pokevault_autoscan') !== 'off';
+let autoScanLoopTimer = null;
+let prevFrameGray = null;
+let stableCardFrames = 0;
+let isScanningCardNow = false;
+let ocrWorkerInstance = null;
+
+function setGuideFeedback(text, detecting = false) {
+  const guide = document.getElementById('cardGuide');
+  const label = document.getElementById('guideLabel');
+  const laser = document.getElementById('scanLaser');
+  if (label) label.textContent = text;
+  if (guide) guide.classList.toggle('detecting', detecting);
+  if (laser) laser.classList.toggle('active', autoScanEnabled && !currentImageDataUrl);
+}
+
+function stopAutoScanLoop() {
+  if (autoScanLoopTimer) {
+    clearInterval(autoScanLoopTimer);
+    autoScanLoopTimer = null;
+  }
+  const laser = document.getElementById('scanLaser');
+  if (laser) laser.classList.remove('active');
+}
+
+function evaluateGuideFramePresence(video) {
+  const probeCanvas = document.createElement('canvas');
+  const w = 120;
+  const h = 160;
+  probeCanvas.width = w;
+  probeCanvas.height = h;
+  const ctx = probeCanvas.getContext('2d', { willReadFrequently: true });
+
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  const cropW = Math.floor(vw * 0.64);
+  const cropH = Math.min(vh, Math.floor(cropW * (88 / 63)));
+  const cropX = Math.floor((vw - cropW) / 2);
+  const cropY = Math.floor((vh - cropH) / 2);
+
+  ctx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, w, h);
+  const imgData = ctx.getImageData(0, 0, w, h).data;
+  const gray = new Uint8Array(w * h);
+
+  let sum = 0;
+  let sumSq = 0;
+  let edgeSum = 0;
+  let motionSum = 0;
+
+  for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
+    const lum = (imgData[i] * 0.299 + imgData[i + 1] * 0.587 + imgData[i + 2] * 0.114) | 0;
+    gray[p] = lum;
+    sum += lum;
+    sumSq += lum * lum;
+    if (prevFrameGray) {
+      motionSum += Math.abs(lum - prevFrameGray[p]);
+    }
+  }
+
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const idx = y * w + x;
+      const gx = Math.abs(gray[idx + 1] - gray[idx - 1]);
+      const gy = Math.abs(gray[idx + w] - gray[idx - w]);
+      edgeSum += gx + gy;
+    }
+  }
+
+  const n = w * h;
+  const mean = sum / n;
+  const variance = sumSq / n - mean * mean;
+  const edgeDensity = edgeSum / n;
+  const avgMotion = prevFrameGray ? motionSum / n : 99;
+  prevFrameGray = gray;
+
+  const hasCardDetail = variance > 900 && edgeDensity > 18 && mean > 35 && mean < 235;
+  const isSteady = avgMotion < 7.5;
+  return { hasCardDetail, isSteady };
+}
+
+function startAutoScanLoop() {
+  stopAutoScanLoop();
+  prevFrameGray = null;
+  stableCardFrames = 0;
+
+  if (!autoScanEnabled) {
+    setGuideFeedback('Auto-escáner en pausa · Pulsa Foto Manual', false);
+    return;
+  }
+
+  setGuideFeedback('Pon una carta dentro del marco...', false);
+
+  autoScanLoopTimer = setInterval(() => {
+    if (!autoScanEnabled || currentImageDataUrl || isScanningCardNow) return;
+    const video = document.getElementById('cameraFeed');
+    if (!video || !video.videoWidth || video.readyState < 2) return;
+
+    const { hasCardDetail, isSteady } = evaluateGuideFramePresence(video);
+    if (hasCardDetail && isSteady) {
+      stableCardFrames++;
+      setGuideFeedback(`🎯 Carta detectada, mantén firme (${Math.min(stableCardFrames, 3)}/3)...`, true);
+      if (stableCardFrames >= 3) {
+        stableCardFrames = 0;
+        isScanningCardNow = true;
+        stopAutoScanLoop();
+        capturePhoto(true);
+      }
+    } else if (hasCardDetail && !isSteady) {
+      stableCardFrames = Math.max(0, stableCardFrames - 1);
+      setGuideFeedback('✋ No muevas la carta para enfocar...', true);
+    } else {
+      stableCardFrames = 0;
+      setGuideFeedback('Pon una carta dentro del marco...', false);
+    }
+  }, 420);
+}
+
 // Cámara
 async function startCamera() {
   const video = document.getElementById('cameraFeed');
@@ -313,6 +430,7 @@ async function startCamera() {
   const guideLabel = document.getElementById('guideLabel');
   const retakeRow = document.getElementById('retakeRow');
 
+  isScanningCardNow = false;
   preview.style.display = 'none';
   video.style.display = 'block';
   guide.style.display = 'block';
@@ -328,23 +446,35 @@ async function startCamera() {
       audio: false
     });
     video.srcObject = stream;
+    video.onloadedmetadata = () => {
+      startAutoScanLoop();
+    };
   } catch (err) {
+    stopAutoScanLoop();
     guideLabel.textContent = 'Usa el botón Galería para elegir foto';
   }
 }
 
-function capturePhoto() {
+function capturePhoto(autoIdentify = false) {
   const video = document.getElementById('cameraFeed');
   const canvas = document.getElementById('captureCanvas');
-  if (!video.videoWidth) return;
+  if (!video.videoWidth) {
+    isScanningCardNow = false;
+    return;
+  }
 
+  stopAutoScanLoop();
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
   const ctx = canvas.getContext('2d');
   ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-  currentImageDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+  currentImageDataUrl = canvas.toDataURL('image/jpeg', 0.88);
   showCapturedImage(currentImageDataUrl);
+
+  if (autoIdentify) {
+    analyzeCardFree();
+  }
 }
 
 function showCapturedImage(dataUrl) {
@@ -354,6 +484,7 @@ function showCapturedImage(dataUrl) {
   const guideLabel = document.getElementById('guideLabel');
   const retakeRow = document.getElementById('retakeRow');
 
+  stopAutoScanLoop();
   preview.src = dataUrl;
   preview.style.display = 'block';
   video.style.display = 'none';
@@ -362,14 +493,56 @@ function showCapturedImage(dataUrl) {
   retakeRow.style.display = 'grid';
 }
 
-// Búsqueda Pokémon TCG API
-async function searchPokemonTCG() {
-  const query = document.getElementById('tcgSearchInput').value.trim();
+function applyTcgCardToForm(c, silentToast = false) {
+  const prices = c.tcgplayer?.prices || {};
+  const priceObj =
+    prices.holofoil ||
+    prices.reverseHolofoil ||
+    prices.normal ||
+    prices['1stEditionHolofoil'] ||
+    Object.values(prices)[0] ||
+    {};
+
+  const eurMarket = priceObj.market ? +(priceObj.market * USD_TO_EUR).toFixed(2) : 0;
+  const eurLow = priceObj.low ? +(priceObj.low * USD_TO_EUR).toFixed(2) : eurMarket;
+  const eurHigh = priceObj.high ? +(priceObj.high * USD_TO_EUR).toFixed(2) : eurMarket;
+
+  const mappedSuper = API_SUPERTYPE_MAP[c.supertype] || 'Pokémon';
+  const rawType = Array.isArray(c.types) && c.types.length ? c.types[0] : '';
+  const mappedPokeType = mappedSuper === 'Pokémon'
+    ? (API_TYPE_MAP[rawType] || 'Incoloro')
+    : 'Sin tipo';
+  const hpVal = parseInt(c.hp, 10) || 0;
+
+  document.getElementById('cardName').value = c.name;
+  document.getElementById('cardSupertype').value = mappedSuper;
+  document.getElementById('cardPokemonType').value = mappedPokeType;
+  document.getElementById('cardHp').value = hpVal || '';
+  document.getElementById('cardSet').value = c.set.name;
+  document.getElementById('cardNumber').value = `${c.number}/${c.set.printedTotal}`;
+  document.getElementById('priceMin').value = eurLow;
+  document.getElementById('priceMarket').value = eurMarket;
+  document.getElementById('priceMax').value = eurHigh;
+
+  if (!currentImageDataUrl && c.images?.large) {
+    currentImageDataUrl = c.images.large;
+    showCapturedImage(currentImageDataUrl);
+  }
+  if (!silentToast) {
+    showCelebrationToast(`✅ ${c.name} (${hpVal ? hpVal + ' PS · ' : ''}${mappedPokeType}) detectada`);
+  }
+}
+
+// Búsqueda Pokémon TCG API (100% gratuita, sin API Key)
+async function searchPokemonTCG(customQuery = null, autoSelectBestHp = null) {
+  const inputEl = document.getElementById('tcgSearchInput');
+  const query = (customQuery !== null ? customQuery : inputEl.value).trim();
   const status = document.getElementById('tcgStatus');
   const container = document.getElementById('tcgResults');
-  if (!query) return;
+  if (!query) return [];
 
-  status.textContent = 'Buscando cartas en la Pokédex de precios...';
+  if (customQuery !== null) inputEl.value = query;
+  status.textContent = `Buscando "${query}" en la Pokédex gratuita...`;
   container.innerHTML = '';
 
   try {
@@ -377,14 +550,23 @@ async function searchPokemonTCG() {
       `https://api.pokemontcg.io/v2/cards?q=name:"${encodeURIComponent(query)}"&pageSize=12`
     );
     const data = await res.json();
-    const cards = data.data || [];
+    let cards = data.data || [];
 
-    if (!cards.length) {
-      status.textContent = 'No encontramos ese nombre exacto. Prueba solo con el nombre del Pokémon.';
-      return;
+    if (!cards.length && query.includes(' ')) {
+      const firstWord = query.split(/\s+/)[0];
+      const fallbackRes = await fetch(
+        `https://api.pokemontcg.io/v2/cards?q=name:"${encodeURIComponent(firstWord)}*"&pageSize=12`
+      );
+      const fallbackData = await fallbackRes.json();
+      cards = fallbackData.data || [];
     }
 
-    status.textContent = `Toca tu carta (${cards.length} encontradas):`;
+    if (!cards.length) {
+      status.textContent = 'No encontramos ese nombre exacto. Prueba a corregirlo en el buscador.';
+      return [];
+    }
+
+    status.textContent = `Toca tu carta si quieres cambiar variante (${cards.length} encontradas):`;
     cards.forEach((c) => {
       const prices = c.tcgplayer?.prices || {};
       const priceObj =
@@ -394,16 +576,7 @@ async function searchPokemonTCG() {
         prices['1stEditionHolofoil'] ||
         Object.values(prices)[0] ||
         {};
-
       const eurMarket = priceObj.market ? +(priceObj.market * USD_TO_EUR).toFixed(2) : 0;
-      const eurLow = priceObj.low ? +(priceObj.low * USD_TO_EUR).toFixed(2) : eurMarket;
-      const eurHigh = priceObj.high ? +(priceObj.high * USD_TO_EUR).toFixed(2) : eurMarket;
-
-      const mappedSuper = API_SUPERTYPE_MAP[c.supertype] || 'Pokémon';
-      const rawType = Array.isArray(c.types) && c.types.length ? c.types[0] : '';
-      const mappedPokeType = mappedSuper === 'Pokémon'
-        ? (API_TYPE_MAP[rawType] || 'Incoloro')
-        : 'Sin tipo';
       const hpVal = parseInt(c.hp, 10) || 0;
 
       const el = document.createElement('div');
@@ -414,84 +587,131 @@ async function searchPokemonTCG() {
         <div style="font-size:0.7rem;color:var(--muted)">${hpVal ? `${hpVal} PS · ` : ''}${c.set.name}</div>
         <div class="price">${eurMarket > 0 ? eurMarket.toFixed(2) + ' €' : 'Sin precio'}</div>
       `;
-      el.addEventListener('click', () => {
-        document.getElementById('cardName').value = c.name;
-        document.getElementById('cardSupertype').value = mappedSuper;
-        document.getElementById('cardPokemonType').value = mappedPokeType;
-        document.getElementById('cardHp').value = hpVal || '';
-        document.getElementById('cardSet').value = c.set.name;
-        document.getElementById('cardNumber').value = `${c.number}/${c.set.printedTotal}`;
-        document.getElementById('priceMin').value = eurLow;
-        document.getElementById('priceMarket').value = eurMarket;
-        document.getElementById('priceMax').value = eurHigh;
-        if (!currentImageDataUrl && c.images.large) {
-          currentImageDataUrl = c.images.large;
-          showCapturedImage(currentImageDataUrl);
-        }
-        showCelebrationToast(`✅ ${c.name} (${hpVal ? hpVal + ' PS · ' : ''}${mappedPokeType}) cargada`);
-      });
+      el.addEventListener('click', () => applyTcgCardToForm(c, false));
       container.appendChild(el);
     });
+
+    if (autoSelectBestHp !== null) {
+      let bestMatch = cards[0];
+      if (autoSelectBestHp > 0) {
+        const exactHpMatch = cards.find((c) => (parseInt(c.hp, 10) || 0) === autoSelectBestHp);
+        if (exactHpMatch) bestMatch = exactHpMatch;
+      }
+      applyTcgCardToForm(bestMatch, false);
+    }
+
+    return cards;
   } catch (err) {
     status.textContent = 'Sin conexión para buscar precios. Puedes escribirlos tú mismo abajo.';
+    return [];
   }
 }
 
-// Gemini Vision
-async function analyzeWithGemini() {
-  const apiKey = localStorage.getItem('pokevault_gemini_key');
-  if (!apiKey) {
-    alert('Pide a un adulto que configure la API Key de Gemini en Ajustes o usa el buscador de arriba.');
-    return;
+function buildCroppedTopHeaderDataUrl(dataUrl) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      const cropX = Math.floor(img.width * 0.14);
+      const cropY = Math.floor(img.height * 0.08);
+      const cropW = Math.floor(img.width * 0.72);
+      const cropH = Math.floor(img.height * 0.45);
+      c.width = cropW;
+      c.height = cropH;
+      const ctx = c.getContext('2d');
+      ctx.filter = 'contrast(1.35) grayscale(1)';
+      ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+      resolve(c.toDataURL('image/png'));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+function parseCardOcrText(rawText) {
+  const lines = rawText
+    .split(/?
+/)
+    .map((l) => l.trim())
+    .filter((l) => l.length >= 3);
+
+  let detectedHp = 0;
+  const hpMatch = rawText.match(/(?:PS|HP)\s*(\d{2,3})|(\d{2,3})\s*(?:PS|HP)/i);
+  if (hpMatch) {
+    detectedHp = parseInt(hpMatch[1] || hpMatch[2], 10) || 0;
   }
+
+  let detectedSupertype = 'Pokémon';
+  if (/entrenador|trainer|partidario|objeto|estadio/i.test(rawText)) {
+    detectedSupertype = 'Entrenador';
+  } else if (/energ[ií]a|energy/i.test(rawText)) {
+    detectedSupertype = 'Energía';
+  }
+
+  const noiseWords = /^(b[aá]sico|fase\s*[12]|evoluci[oó]n|stage|basic|vmax|vstar|entrenador|trainer|energ[ií]a|ps|hp)$/i;
+  let candidateName = '';
+
+  for (const line of lines.slice(0, 6)) {
+    let cleaned = line
+      .replace(/(?:PS|HP)\s*\d{2,3}/gi, '')
+      .replace(/\d{2,3}\s*(?:PS|HP)/gi, '')
+      .replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9\s\-'.]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (cleaned.length >= 3 && !noiseWords.test(cleaned) && !/^\d+$/.test(cleaned)) {
+      candidateName = cleaned;
+      break;
+    }
+  }
+
+  return { candidateName, detectedHp, detectedSupertype };
+}
+
+// Reconocimiento 100% gratuito en el navegador (OCR local + Pokédex TCG)
+async function analyzeCardFree() {
   if (!currentImageDataUrl || !currentImageDataUrl.startsWith('data:image')) {
-    alert('Primero haz una foto o elige una imagen de la galería.');
+    isScanningCardNow = false;
     return;
   }
 
   const btn = document.getElementById('btnAutoAnalyze');
-  btn.disabled = true;
+  const status = document.getElementById('tcgStatus');
+  if (btn) btn.disabled = true;
+  status.textContent = '🔍 Leyendo nombre y PS de la carta automáticamente (gratis)...';
 
   try {
-    const base64 = currentImageDataUrl.split(',')[1];
-    const prompt = `Analiza esta carta Pokémon y responde ÚNICAMENTE con un JSON válido con las claves:
-{"name":"","supertype":"Pokémon|Entrenador|Energía","pokemonType":"Fuego|Agua|Planta|Rayo|Psíquico|Lucha|Oscuro|Metálico|Dragón|Incoloro|Sin tipo","hp":0,"set":"","number":"","priceMinEur":0,"priceMarketEur":0,"priceMaxEur":0}`;
+    if (!window.Tesseract) {
+      status.textContent = '⚠️ Sin librería OCR cargada. Escribe el nombre arriba para buscarla gratis.';
+      return;
+    }
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: prompt },
-              { inline_data: { mime_type: 'image/jpeg', data: base64 } }
-            ]
-          }]
-        })
-      }
-    );
-    const data = await res.json();
-    const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const jsonMatch = raw.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      const parsed = JSON.parse(jsonMatch[0]);
-      if (parsed.name) document.getElementById('cardName').value = parsed.name;
-      if (parsed.supertype) document.getElementById('cardSupertype').value = parsed.supertype;
-      if (parsed.pokemonType) document.getElementById('cardPokemonType').value = parsed.pokemonType;
-      if (parsed.hp) document.getElementById('cardHp').value = parsed.hp;
-      if (parsed.set) document.getElementById('cardSet').value = parsed.set;
-      if (parsed.number) document.getElementById('cardNumber').value = parsed.number;
-      if (parsed.priceMinEur) document.getElementById('priceMin').value = parsed.priceMinEur;
-      if (parsed.priceMarketEur) document.getElementById('priceMarket').value = parsed.priceMarketEur;
-      if (parsed.priceMaxEur) document.getElementById('priceMax').value = parsed.priceMaxEur;
-      showCelebrationToast('✨ ¡Carta leída con éxito!');
+    const headerCropUrl = await buildCroppedTopHeaderDataUrl(currentImageDataUrl);
+    if (!ocrWorkerInstance) {
+      ocrWorkerInstance = await window.Tesseract.createWorker('eng+spa');
+    }
+
+    const result = await ocrWorkerInstance.recognize(headerCropUrl);
+    const rawText = result?.data?.text || '';
+    const { candidateName, detectedHp, detectedSupertype } = parseCardOcrText(rawText);
+
+    document.getElementById('cardSupertype').value = detectedSupertype;
+    if (detectedHp > 0) {
+      document.getElementById('cardHp').value = detectedHp;
+    }
+
+    if (candidateName) {
+      document.getElementById('cardName').value = candidateName;
+      await searchPokemonTCG(candidateName, detectedHp);
+    } else {
+      status.textContent = 'No se leyó claro el nombre. Escríbelo en el buscador de arriba o repite la foto con más luz.';
+      showCelebrationToast('📸 Foto lista · Escribe el nombre si no se leyó bien');
     }
   } catch (err) {
-    alert('No se pudo leer la carta automáticamente.');
+    status.textContent = 'No se pudo leer el texto automáticamente. Usa el buscador gratuito de arriba.';
   } finally {
-    btn.disabled = false;
+    isScanningCardNow = false;
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -869,8 +1089,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     triggerSingleReload(remoteVer);
   });
 
-  const savedKey = localStorage.getItem('pokevault_gemini_key');
-  if (savedKey) document.getElementById('geminiApiKey').value = savedKey;
+  const autoScanBtn = document.getElementById('btnToggleAutoScan');
+  if (autoScanBtn) {
+    autoScanBtn.classList.toggle('pressed', autoScanEnabled);
+    autoScanBtn.textContent = autoScanEnabled ? '⚡ Auto-Escáner: ON' : '⏸️ Auto-Escáner: OFF';
+    autoScanBtn.addEventListener('click', () => {
+      autoScanEnabled = !autoScanEnabled;
+      localStorage.setItem('pokevault_autoscan', autoScanEnabled ? 'on' : 'off');
+      autoScanBtn.classList.toggle('pressed', autoScanEnabled);
+      autoScanBtn.textContent = autoScanEnabled ? '⚡ Auto-Escáner: ON' : '⏸️ Auto-Escáner: OFF';
+      if (autoScanEnabled && !currentImageDataUrl) {
+        startAutoScanLoop();
+      } else {
+        stopAutoScanLoop();
+        if (!currentImageDataUrl) setGuideFeedback('Auto-escáner en pausa · Pulsa Foto Manual', false);
+      }
+    });
+  }
 
   const soundBtn = document.getElementById('btnToggleSound');
   soundBtn.textContent = isSoundEnabled() ? '🔊 Sonido activado' : '🔇 Sonido silenciado';
@@ -888,6 +1123,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       btn.classList.add('active');
       document.getElementById(btn.dataset.tab).classList.add('active');
       if (btn.dataset.tab === 'tab-album') renderAlbum();
+      if (btn.dataset.tab === 'tab-scanner' && !currentImageDataUrl) startAutoScanLoop();
+      if (btn.dataset.tab !== 'tab-scanner') stopAutoScanLoop();
     });
   });
 
@@ -921,7 +1158,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  document.getElementById('btnCapture').addEventListener('click', capturePhoto);
+  document.getElementById('btnCapture').addEventListener('click', () => capturePhoto(true));
   document.getElementById('btnRetake').addEventListener('click', () => {
     currentImageDataUrl = '';
     startCamera();
@@ -934,12 +1171,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     reader.onload = () => {
       currentImageDataUrl = reader.result;
       showCapturedImage(currentImageDataUrl);
+      analyzeCardFree();
     };
     reader.readAsDataURL(file);
   });
 
-  document.getElementById('btnTcgSearch').addEventListener('click', searchPokemonTCG);
-  document.getElementById('btnAutoAnalyze').addEventListener('click', analyzeWithGemini);
+  document.getElementById('btnTcgSearch').addEventListener('click', () => searchPokemonTCG());
+  document.getElementById('btnAutoAnalyze').addEventListener('click', analyzeCardFree);
 
   document.getElementById('cardForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1003,11 +1241,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('btnCancelEdit').addEventListener('click', closeEditModal);
   document.getElementById('albumFilter').addEventListener('input', renderAlbum);
 
-  document.getElementById('btnSaveApiKey').addEventListener('click', () => {
-    const val = document.getElementById('geminiApiKey').value.trim();
-    localStorage.setItem('pokevault_gemini_key', val);
-    showCelebrationToast('🔑 API Key guardada en este dispositivo');
-  });
+
 
   document.getElementById('btnExportJson').addEventListener('click', exportAlbumJson);
   document.getElementById('importJsonInput').addEventListener('change', (e) => {
