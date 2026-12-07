@@ -1,7 +1,7 @@
 {
   "name": "PokéVault Scanner",
   "short_name": "PokéVault",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Escáner de cartas Pokémon para jóvenes entrenadores con iconos personalizados Pokémon, agrupación por tipo, botones de ordenación por PS o precio y álbum digital protegido.",
   "start_url": "./index.html",
   "scope": "./",

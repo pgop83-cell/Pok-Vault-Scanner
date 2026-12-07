@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.4.0';
+const APP_VERSION = 'v1.4.1';
 const DB_NAME = 'PokeVaultDeviceDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'cards';
@@ -80,18 +80,42 @@ let activeGroupMode = 'none'; // 'none' | 'pokemonType' | 'supertype'
 let activeSortMode = 'hp-desc'; // 'hp-desc' | 'hp-asc' | 'price-desc' | 'price-asc' | 'recent'
 let selectedGroupKeys = new Set();
 let swRegistration = null;
+let isApplyingUpdate = false;
+let latestRemoteVersion = APP_VERSION;
 
-function showUpdateBanner(msg) {
+function showUpdateBanner(msg, autoHideMs = 0) {
   const banner = document.getElementById('updateBanner');
+  if (!banner) return;
   banner.textContent = msg;
   banner.classList.add('active');
+  if (autoHideMs > 0) {
+    setTimeout(() => {
+      banner.classList.remove('active');
+    }, autoHideMs);
+  }
 }
 
 function hideUpdateBanner() {
-  document.getElementById('updateBanner').classList.remove('active');
+  const banner = document.getElementById('updateBanner');
+  if (banner) banner.classList.remove('active');
 }
 
-async function purgeOldCachesAndApplyUpdate(forceReloadIfNew = true) {
+function isSameVersion(a, b) {
+  return String(a || '').trim().replace(/^v/i, '') === String(b || '').trim().replace(/^v/i, '');
+}
+
+async function fetchRemoteVersion() {
+  try {
+    const res = await fetch(`./VERSION?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const text = (await res.text()).trim();
+    return text || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function purgeOnlyStaleCaches() {
   try {
     if ('caches' in window) {
       const keys = await caches.keys();
@@ -101,48 +125,55 @@ async function purgeOldCachesAndApplyUpdate(forceReloadIfNew = true) {
           .map((k) => caches.delete(k))
       );
     }
-
-    if (swRegistration) {
-      await swRegistration.update();
-      if (swRegistration.waiting) {
-        swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
-        if (forceReloadIfNew) {
-          showUpdateBanner('⬆️ Nueva versión encontrada. Actualizando...');
-          navigator.serviceWorker.addEventListener('controllerchange', () => {
-            window.location.reload();
-          }, { once: true });
-          return true;
-        }
-      }
-    }
   } catch (_) {}
-  return false;
+}
+
+function triggerSingleReload(targetVersion) {
+  if (isApplyingUpdate) return;
+  const reloadGuardKey = `pokevault_reloaded_to_${targetVersion}`;
+  if (sessionStorage.getItem(reloadGuardKey) === '1') {
+    hideUpdateBanner();
+    return;
+  }
+  isApplyingUpdate = true;
+  sessionStorage.setItem(reloadGuardKey, '1');
+  setTimeout(() => {
+    window.location.replace(`${window.location.pathname}?v=${encodeURIComponent(targetVersion)}`);
+  }, 500);
 }
 
 async function checkRemoteVersionOnLoad() {
-  try {
-    const res = await fetch(`./VERSION?t=${Date.now()}`, { cache: 'no-store' });
-    if (!res.ok) return;
-    const remoteVer = (await res.text()).trim();
-    if (remoteVer && remoteVer !== APP_VERSION) {
-      showUpdateBanner(`🚀 Nueva versión ${remoteVer} disponible. Limpiando caché y cargando...`);
-      if ('caches' in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
+  const remoteVer = await fetchRemoteVersion();
+  if (!remoteVer) {
+    await purgeOnlyStaleCaches();
+    return;
+  }
+
+  latestRemoteVersion = remoteVer;
+
+  // Si ya estamos ejecutando la última versión, detener cualquier búsqueda o recarga
+  if (isSameVersion(remoteVer, APP_VERSION)) {
+    sessionStorage.removeItem(`pokevault_reloaded_to_${APP_VERSION}`);
+    await purgeOnlyStaleCaches();
+    hideUpdateBanner();
+    return;
+  }
+
+  // Hay una versión remota distinta: limpiar cachés antiguas y recargar una sola vez
+  showUpdateBanner(`🚀 Nueva versión ${remoteVer} disponible. Actualizando...`);
+  if ('caches' in window) {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((k) => caches.delete(k)));
+  }
+  if (swRegistration) {
+    try {
+      await swRegistration.update();
+      if (swRegistration.waiting) {
+        swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
       }
-      if (swRegistration) {
-        await swRegistration.update();
-        if (swRegistration.waiting) {
-          swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
-        }
-      }
-      setTimeout(() => {
-        window.location.replace(`${window.location.pathname}?v=${encodeURIComponent(remoteVer)}&r=${Date.now()}`);
-      }, 650);
-    } else {
-      await purgeOldCachesAndApplyUpdate(true);
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
+  triggerSingleReload(remoteVer);
 }
 
 if ('serviceWorker' in navigator) {
@@ -154,9 +185,12 @@ if ('serviceWorker' in navigator) {
         if (!installing) return;
         installing.addEventListener('statechange', () => {
           if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-            showUpdateBanner('✨ Actualización instalada. Aplicando última versión...');
-            installing.postMessage({ type: 'SKIP_WAITING' });
-            window.location.reload();
+            // Solo recargar si realmente la versión remota es distinta a la actual
+            if (!isSameVersion(latestRemoteVersion, APP_VERSION)) {
+              showUpdateBanner(`✨ Actualizando a ${latestRemoteVersion}...`);
+              installing.postMessage({ type: 'SKIP_WAITING' });
+              triggerSingleReload(latestRemoteVersion);
+            }
           }
         });
       });
@@ -809,18 +843,30 @@ document.addEventListener('DOMContentLoaded', async () => {
   setTimeout(hideUpdateBanner, 3200);
 
   document.getElementById('btnForceUpdateCheck').addEventListener('click', async () => {
-    showUpdateBanner('🔄 Limpiando caché y comprobando nueva versión...');
+    showUpdateBanner('🔄 Comprobando versión...');
+    const remoteVer = await fetchRemoteVersion();
+    if (!remoteVer || isSameVersion(remoteVer, APP_VERSION)) {
+      await purgeOnlyStaleCaches();
+      showUpdateBanner(`✅ Ya tienes la última versión (${APP_VERSION}). No es necesario actualizar.`, 3000);
+      return;
+    }
+
+    latestRemoteVersion = remoteVer;
+    sessionStorage.removeItem(`pokevault_reloaded_to_${remoteVer}`);
+    showUpdateBanner(`🚀 Nueva versión ${remoteVer} encontrada. Limpiando caché y cargando...`);
     if ('caches' in window) {
       const keys = await caches.keys();
       await Promise.all(keys.map((k) => caches.delete(k)));
     }
     if (swRegistration) {
-      await swRegistration.update();
-      if (swRegistration.waiting) {
-        swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
-      }
+      try {
+        await swRegistration.update();
+        if (swRegistration.waiting) {
+          swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+      } catch (_) {}
     }
-    window.location.replace(`${window.location.pathname}?force=${Date.now()}`);
+    triggerSingleReload(remoteVer);
   });
 
   const savedKey = localStorage.getItem('pokevault_gemini_key');
