@@ -1,23 +1,144 @@
-const APP_VERSION = 'v1.1.0';
+const APP_VERSION = 'v1.3.0';
 const DB_NAME = 'PokeVaultDeviceDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'cards';
 const USD_TO_EUR = 0.92;
 
+const POKEMON_TYPE_ICONS = {
+  'Fuego': '🔥',
+  'Agua': '💧',
+  'Planta': '🌿',
+  'Rayo': '⚡',
+  'Psíquico': '🔮',
+  'Lucha': '🥊',
+  'Oscuro': '🌑',
+  'Metálico': '⚙️',
+  'Dragón': '🐉',
+  'Incoloro': '⭐',
+  'Sin tipo': '🃏'
+};
+
+const SUPERTYPE_ICONS = {
+  'Pokémon': '🐾',
+  'Entrenador': '🧢',
+  'Energía': '⚡'
+};
+
+const API_TYPE_MAP = {
+  Fire: 'Fuego',
+  Water: 'Agua',
+  Grass: 'Planta',
+  Lightning: 'Rayo',
+  Psychic: 'Psíquico',
+  Fighting: 'Lucha',
+  Darkness: 'Oscuro',
+  Metal: 'Metálico',
+  Dragon: 'Dragón',
+  Colorless: 'Incoloro',
+  Fairy: 'Psíquico'
+};
+
+const API_SUPERTYPE_MAP = {
+  'Pokémon': 'Pokémon',
+  'Trainer': 'Entrenador',
+  'Energy': 'Energía'
+};
+
 let db = null;
 let stream = null;
 let currentImageDataUrl = '';
-let pendingDeleteTarget = null; // { type: 'single', id } | { type: 'all' }
+let pendingDeleteTarget = null;
 let activeAlbumPill = 'all'; // 'all' | 'fav'
+let activeGroupMode = 'none'; // 'none' | 'pokemonType' | 'supertype'
+let selectedGroupKeys = new Set(); // Vacío = mostrar todos los grupos disponibles
+let swRegistration = null;
 
-// 1. Registro Service Worker PWA
+function showUpdateBanner(msg) {
+  const banner = document.getElementById('updateBanner');
+  banner.textContent = msg;
+  banner.classList.add('active');
+}
+
+function hideUpdateBanner() {
+  document.getElementById('updateBanner').classList.remove('active');
+}
+
+async function purgeOldCachesAndApplyUpdate(forceReloadIfNew = true) {
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((k) => k.startsWith('pokevault-') && !k.endsWith(APP_VERSION))
+          .map((k) => caches.delete(k))
+      );
+    }
+
+    if (swRegistration) {
+      await swRegistration.update();
+      if (swRegistration.waiting) {
+        swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+        if (forceReloadIfNew) {
+          showUpdateBanner('⬆️ Nueva versión encontrada. Actualizando...');
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            window.location.reload();
+          }, { once: true });
+          return true;
+        }
+      }
+    }
+  } catch (_) {}
+  return false;
+}
+
+async function checkRemoteVersionOnLoad() {
+  try {
+    const res = await fetch(`./VERSION?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const remoteVer = (await res.text()).trim();
+    if (remoteVer && remoteVer !== APP_VERSION) {
+      showUpdateBanner(`🚀 Nueva versión ${remoteVer} disponible. Limpiando caché y cargando...`);
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if (swRegistration) {
+        await swRegistration.update();
+        if (swRegistration.waiting) {
+          swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+      }
+      setTimeout(() => {
+        window.location.replace(`${window.location.pathname}?v=${encodeURIComponent(remoteVer)}&r=${Date.now()}`);
+      }, 650);
+    } else {
+      await purgeOldCachesAndApplyUpdate(true);
+    }
+  } catch (_) {}
+}
+
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(console.error);
+  window.addEventListener('load', async () => {
+    try {
+      swRegistration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+      swRegistration.addEventListener('updatefound', () => {
+        const installing = swRegistration.installing;
+        if (!installing) return;
+        installing.addEventListener('statechange', () => {
+          if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+            showUpdateBanner('✨ Actualización instalada. Aplicando última versión...');
+            installing.postMessage({ type: 'SKIP_WAITING' });
+            window.location.reload();
+          }
+        });
+      });
+      await checkRemoteVersionOnLoad();
+    } catch (err) {
+      console.error(err);
+    }
   });
 }
 
-// 2. Solicitar almacenamiento persistente del navegador para evitar purgas automáticas
 async function requestPersistentStorage() {
   const statusEl = document.getElementById('persistStatus');
   if (navigator.storage && navigator.storage.persist) {
@@ -26,7 +147,6 @@ async function requestPersistentStorage() {
   }
 }
 
-// 3. Efecto de sonido suave con Web Audio API (sin archivos externos)
 function isSoundEnabled() {
   return localStorage.getItem('pokevault_sound') !== 'off';
 }
@@ -59,7 +179,7 @@ function showCelebrationToast(msg) {
   setTimeout(() => toast.classList.remove('show'), 2800);
 }
 
-// 4. Inicialización de IndexedDB (compatible con v1.0.0 sin perder cartas previas)
+// IndexedDB
 function initDB() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -82,7 +202,7 @@ function getAllCards() {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readonly');
     const req = tx.objectStore(STORE_NAME).getAll();
-    req.onsuccess = () => resolve(req.result.sort((a, b) => b.createdAt - a.createdAt));
+    req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
 }
@@ -123,7 +243,7 @@ function clearAllCardsFromDB() {
   });
 }
 
-// 5. Gestión de Cámara
+// Cámara
 async function startCamera() {
   const video = document.getElementById('cameraFeed');
   const preview = document.getElementById('previewImg');
@@ -180,7 +300,7 @@ function showCapturedImage(dataUrl) {
   retakeRow.style.display = 'grid';
 }
 
-// 6. Búsqueda en Pokémon TCG API y conversión USD -> EUR
+// Búsqueda Pokémon TCG API (rellena Tipo Carta, Tipo Pokémon, PS y Precios EUR)
 async function searchPokemonTCG() {
   const query = document.getElementById('tcgSearchInput').value.trim();
   const status = document.getElementById('tcgStatus');
@@ -217,16 +337,26 @@ async function searchPokemonTCG() {
       const eurLow = priceObj.low ? +(priceObj.low * USD_TO_EUR).toFixed(2) : eurMarket;
       const eurHigh = priceObj.high ? +(priceObj.high * USD_TO_EUR).toFixed(2) : eurMarket;
 
+      const mappedSuper = API_SUPERTYPE_MAP[c.supertype] || 'Pokémon';
+      const rawType = Array.isArray(c.types) && c.types.length ? c.types[0] : '';
+      const mappedPokeType = mappedSuper === 'Pokémon'
+        ? (API_TYPE_MAP[rawType] || 'Incoloro')
+        : 'Sin tipo';
+      const hpVal = parseInt(c.hp, 10) || 0;
+
       const el = document.createElement('div');
       el.className = 'api-card';
       el.innerHTML = `
         <img src="${c.images.small}" alt="${c.name}" loading="lazy" />
         <div class="name">${c.name}</div>
-        <div style="font-size:0.7rem;color:var(--muted)">${c.set.name} (${c.number}/${c.set.printedTotal})</div>
+        <div style="font-size:0.7rem;color:var(--muted)">${hpVal ? `❤️ ${hpVal} PS · ` : ''}${c.set.name}</div>
         <div class="price">${eurMarket > 0 ? eurMarket.toFixed(2) + ' €' : 'Sin precio'}</div>
       `;
       el.addEventListener('click', () => {
         document.getElementById('cardName').value = c.name;
+        document.getElementById('cardSupertype').value = mappedSuper;
+        document.getElementById('cardPokemonType').value = mappedPokeType;
+        document.getElementById('cardHp').value = hpVal || '';
         document.getElementById('cardSet').value = c.set.name;
         document.getElementById('cardNumber').value = `${c.number}/${c.set.printedTotal}`;
         document.getElementById('priceMin').value = eurLow;
@@ -236,7 +366,7 @@ async function searchPokemonTCG() {
           currentImageDataUrl = c.images.large;
           showCapturedImage(currentImageDataUrl);
         }
-        showCelebrationToast(`✅ Datos de ${c.name} cargados`);
+        showCelebrationToast(`✅ ${c.name} (${hpVal ? hpVal + ' PS · ' : ''}${mappedPokeType}) cargada`);
       });
       container.appendChild(el);
     });
@@ -245,7 +375,7 @@ async function searchPokemonTCG() {
   }
 }
 
-// 7. Análisis opcional con Gemini Vision
+// Gemini Vision (también detecta supertype, pokemonType y hp)
 async function analyzeWithGemini() {
   const apiKey = localStorage.getItem('pokevault_gemini_key');
   if (!apiKey) {
@@ -264,7 +394,7 @@ async function analyzeWithGemini() {
   try {
     const base64 = currentImageDataUrl.split(',')[1];
     const prompt = `Analiza esta carta Pokémon y responde ÚNICAMENTE con un JSON válido con las claves:
-{"name":"","set":"","number":"","rarity":"","priceMinEur":0,"priceMarketEur":0,"priceMaxEur":0}`;
+{"name":"","supertype":"Pokémon|Entrenador|Energía","pokemonType":"Fuego|Agua|Planta|Rayo|Psíquico|Lucha|Oscuro|Metálico|Dragón|Incoloro|Sin tipo","hp":0,"set":"","number":"","priceMinEur":0,"priceMarketEur":0,"priceMaxEur":0}`;
 
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -287,6 +417,9 @@ async function analyzeWithGemini() {
     if (jsonMatch) {
       const parsed = JSON.parse(jsonMatch[0]);
       if (parsed.name) document.getElementById('cardName').value = parsed.name;
+      if (parsed.supertype) document.getElementById('cardSupertype').value = parsed.supertype;
+      if (parsed.pokemonType) document.getElementById('cardPokemonType').value = parsed.pokemonType;
+      if (parsed.hp) document.getElementById('cardHp').value = parsed.hp;
       if (parsed.set) document.getElementById('cardSet').value = parsed.set;
       if (parsed.number) document.getElementById('cardNumber').value = parsed.number;
       if (parsed.priceMinEur) document.getElementById('priceMin').value = parsed.priceMinEur;
@@ -302,7 +435,6 @@ async function analyzeWithGemini() {
   }
 }
 
-// 8. Actualizar Insignias de Entrenador
 function updateTrainerBadges(cards, totalQty) {
   const hasSpecial = cards.some((c) => {
     const r = (c.rarity || '').toLowerCase();
@@ -315,18 +447,111 @@ function updateTrainerBadges(cards, totalQty) {
   document.getElementById('badge-ten').classList.toggle('unlocked', totalQty >= 10);
 }
 
-// 9. Renderizado del Álbum
+// Ordenación de tarjetas
+function sortCardsList(list, sortMode) {
+  const arr = [...list];
+  switch (sortMode) {
+    case 'hp-desc':
+      return arr.sort((a, b) => (Number(b.hp) || 0) - (Number(a.hp) || 0));
+    case 'hp-asc':
+      return arr.sort((a, b) => (Number(a.hp) || 0) - (Number(b.hp) || 0));
+    case 'price-desc':
+      return arr.sort((a, b) => (Number(b.priceMarket) || 0) - (Number(a.priceMarket) || 0));
+    case 'price-asc':
+      return arr.sort((a, b) => (Number(a.priceMarket) || 0) - (Number(b.priceMarket) || 0));
+    case 'recent':
+    default:
+      return arr.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  }
+}
+
+function getCardGroupKey(card, mode) {
+  if (mode === 'pokemonType') {
+    return card.pokemonType || 'Sin tipo';
+  }
+  if (mode === 'supertype') {
+    return card.supertype || 'Pokémon';
+  }
+  return 'Todas';
+}
+
+function formatGroupTitle(key, mode) {
+  if (mode === 'pokemonType') {
+    return `${POKEMON_TYPE_ICONS[key] || '✨'} Tipo ${key}`;
+  }
+  if (mode === 'supertype') {
+    return `${SUPERTYPE_ICONS[key] || '🃏'} Cartas de ${key}`;
+  }
+  return '📚 Todas mis Cartas';
+}
+
+function createCardElement(card) {
+  const item = document.createElement('article');
+  item.className = `album-item ${card.favorite ? 'is-fav' : ''}`;
+  const imgSrc = card.image || './icons/icon-512.svg';
+  const hpNum = Number(card.hp) || 0;
+  const pType = card.pokemonType || 'Sin tipo';
+  const sType = card.supertype || 'Pokémon';
+
+  item.innerHTML = `
+    ${hpNum > 0 ? `<div class="hp-badge">❤️ ${hpNum} PS</div>` : ''}
+    <button type="button" class="fav-star-btn" title="Marcar como favorita">
+      ${card.favorite ? '⭐' : '☆'}
+    </button>
+    <img src="${imgSrc}" alt="${card.name}" loading="lazy" />
+    <div class="album-info">
+      <div>
+        <div class="album-title">${card.name} ${card.qty > 1 ? `(x${card.qty})` : ''}</div>
+        <div class="album-meta">${card.set || 'Colección propia'} · ${card.number || '-'}</div>
+        <div class="album-tags">
+          <span class="mini-tag">${SUPERTYPE_ICONS[sType] || '🃏'} ${sType}</span>
+          ${pType !== 'Sin tipo' ? `<span class="mini-tag">${POKEMON_TYPE_ICONS[pType] || ''} ${pType}</span>` : ''}
+        </div>
+      </div>
+      <div>
+        <div class="album-price">${Number(card.priceMarket).toFixed(2)} €</div>
+        <div class="card-actions-row">
+          <button type="button" class="btn-edit-mini">✏️ Editar</button>
+          <button type="button" class="btn-del-mini">🗑️ Borrar</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  item.querySelector('.fav-star-btn').addEventListener('click', async () => {
+    card.favorite = !card.favorite;
+    await updateCardInDB(card);
+    if (card.favorite) showCelebrationToast(`⭐ ¡${card.name} marcada como favorita!`);
+    await renderAlbum();
+  });
+
+  item.querySelector('.btn-edit-mini').addEventListener('click', () => {
+    openEditModal(card);
+  });
+
+  item.querySelector('.btn-del-mini').addEventListener('click', () => {
+    openDeleteModal({ type: 'single', id: card.id, name: card.name });
+  });
+
+  return item;
+}
+
+// Renderizado principal del Álbum con Agrupación y Ordenación
 async function renderAlbum() {
-  const cards = await getAllCards();
+  const allCards = await getAllCards();
   const filterText = document.getElementById('albumFilter').value.trim().toLowerCase();
-  const grid = document.getElementById('albumGrid');
+  const sortMode = document.getElementById('albumSort').value;
+  const container = document.getElementById('albumContainer');
   const emptyMsg = document.getElementById('emptyAlbumMsg');
+  const groupBox = document.getElementById('groupSelectorBox');
+  const chipPool = document.getElementById('groupChipPool');
+  const sortLabel = document.getElementById('sortLabel');
 
   let totalQty = 0;
   let favCount = 0;
   let totalEur = 0;
 
-  cards.forEach((c) => {
+  allCards.forEach((c) => {
     const q = Number(c.qty) || 1;
     totalQty += q;
     if (c.favorite) favCount++;
@@ -340,60 +565,138 @@ async function renderAlbum() {
     currency: 'EUR'
   });
 
-  updateTrainerBadges(cards, totalQty);
+  updateTrainerBadges(allCards, totalQty);
 
-  const filtered = cards.filter((c) => {
+  // Filtro base (favoritas y texto)
+  const baseFiltered = allCards.filter((c) => {
     if (activeAlbumPill === 'fav' && !c.favorite) return false;
     return (
       c.name.toLowerCase().includes(filterText) ||
       (c.set || '').toLowerCase().includes(filterText) ||
-      (c.rarity || '').toLowerCase().includes(filterText)
+      (c.rarity || '').toLowerCase().includes(filterText) ||
+      (c.pokemonType || '').toLowerCase().includes(filterText) ||
+      (c.supertype || '').toLowerCase().includes(filterText)
     );
   });
 
-  grid.innerHTML = '';
-  emptyMsg.style.display = filtered.length ? 'none' : 'block';
+  container.innerHTML = '';
 
-  filtered.forEach((card) => {
-    const item = document.createElement('article');
-    item.className = `album-item ${card.favorite ? 'is-fav' : ''}`;
-    const imgSrc = card.image || './icons/icon-512.svg';
-    item.innerHTML = `
-      <button type="button" class="fav-star-btn" title="Marcar como favorita">
-        ${card.favorite ? '⭐' : '☆'}
-      </button>
-      <img src="${imgSrc}" alt="${card.name}" loading="lazy" />
-      <div class="album-info">
-        <div>
-          <div class="album-title">${card.name} ${card.qty > 1 ? `(x${card.qty})` : ''}</div>
-          <div class="album-meta">${card.set || 'Colección propia'} · ${card.number || '-'}</div>
-          <div class="album-meta">${card.rarity}</div>
-        </div>
-        <div>
-          <div class="album-price">${Number(card.priceMarket).toFixed(2)} €</div>
-          <button type="button" class="btn-danger delete-card-btn" style="width:100%;margin-top:8px;padding:7px;font-size:0.76rem;">
-            Borrar
-          </button>
-        </div>
-      </div>
+  if (activeGroupMode === 'none') {
+    groupBox.style.display = 'none';
+    sortLabel.textContent = '2. Ordenar cartas por:';
+
+    const sorted = sortCardsList(baseFiltered, sortMode);
+    emptyMsg.style.display = sorted.length ? 'none' : 'block';
+
+    if (sorted.length) {
+      const grid = document.createElement('div');
+      grid.className = 'album-grid';
+      sorted.forEach((c) => grid.appendChild(createCardElement(c)));
+      container.appendChild(grid);
+    }
+    return;
+  }
+
+  // Modo agrupado ('pokemonType' o 'supertype')
+  groupBox.style.display = 'block';
+  sortLabel.textContent = '3. Ordenar dentro de cada grupo por:';
+
+  const groupsMap = new Map();
+  baseFiltered.forEach((c) => {
+    const key = getCardGroupKey(c, activeGroupMode);
+    if (!groupsMap.has(key)) groupsMap.set(key, []);
+    groupsMap.get(key).push(c);
+  });
+
+  // Renderizar fichas seleccionables de grupos disponibles
+  chipPool.innerHTML = '';
+  const allKeys = Array.from(groupsMap.keys());
+
+  // Limpiar selecciones que ya no existan en los resultados actuales
+  selectedGroupKeys.forEach((k) => {
+    if (!groupsMap.has(k)) selectedGroupKeys.delete(k);
+  });
+
+  if (allKeys.length > 0) {
+    const allChip = document.createElement('button');
+    allChip.type = 'button';
+    allChip.className = `group-chip ${selectedGroupKeys.size === 0 ? 'selected' : ''}`;
+    allChip.textContent = `Todos (${baseFiltered.length})`;
+    allChip.addEventListener('click', () => {
+      selectedGroupKeys.clear();
+      renderAlbum();
+    });
+    chipPool.appendChild(allChip);
+
+    allKeys.forEach((key) => {
+      const count = groupsMap.get(key).length;
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      const isSelected = selectedGroupKeys.has(key);
+      chip.className = `group-chip ${isSelected ? 'selected' : ''}`;
+      const icon = activeGroupMode === 'pokemonType'
+        ? (POKEMON_TYPE_ICONS[key] || '✨')
+        : (SUPERTYPE_ICONS[key] || '🃏');
+      chip.textContent = `${isSelected ? '✓ ' : ''}${icon} ${key} (${count})`;
+      chip.addEventListener('click', () => {
+        if (selectedGroupKeys.has(key)) {
+          selectedGroupKeys.delete(key);
+        } else {
+          selectedGroupKeys.add(key);
+        }
+        renderAlbum();
+      });
+      chipPool.appendChild(chip);
+    });
+  }
+
+  const visibleKeys = selectedGroupKeys.size > 0
+    ? allKeys.filter((k) => selectedGroupKeys.has(k))
+    : allKeys;
+
+  emptyMsg.style.display = visibleKeys.length ? 'none' : 'block';
+
+  visibleKeys.forEach((key) => {
+    const groupCards = sortCardsList(groupsMap.get(key), sortMode);
+    const groupQty = groupCards.reduce((acc, c) => acc + (Number(c.qty) || 1), 0);
+    const groupEur = groupCards.reduce((acc, c) => acc + (Number(c.priceMarket) || 0) * (Number(c.qty) || 1), 0);
+
+    const section = document.createElement('section');
+    section.className = 'album-group-section';
+
+    const header = document.createElement('div');
+    header.className = 'album-group-header';
+    header.innerHTML = `
+      <div class="album-group-title">${formatGroupTitle(key, activeGroupMode)}</div>
+      <div class="album-group-stats">${groupQty} ${groupQty === 1 ? 'carta' : 'cartas'} · ${groupEur.toFixed(2)} €</div>
     `;
 
-    item.querySelector('.fav-star-btn').addEventListener('click', async () => {
-      card.favorite = !card.favorite;
-      await updateCardInDB(card);
-      if (card.favorite) showCelebrationToast(`⭐ ¡${card.name} marcada como favorita!`);
-      await renderAlbum();
-    });
+    const grid = document.createElement('div');
+    grid.className = 'album-grid';
+    groupCards.forEach((c) => grid.appendChild(createCardElement(c)));
 
-    item.querySelector('.delete-card-btn').addEventListener('click', () => {
-      openDeleteModal({ type: 'single', id: card.id, name: card.name });
-    });
-
-    grid.appendChild(item);
+    section.appendChild(header);
+    section.appendChild(grid);
+    container.appendChild(section);
   });
 }
 
-// 10. Modal de confirmación expresa de borrado
+// Modal de edición rápida (sin borrar carta)
+function openEditModal(card) {
+  document.getElementById('editCardId').value = card.id;
+  document.getElementById('editCardName').value = card.name;
+  document.getElementById('editCardSupertype').value = card.supertype || 'Pokémon';
+  document.getElementById('editCardPokemonType').value = card.pokemonType || 'Incoloro';
+  document.getElementById('editCardHp').value = card.hp || '';
+  document.getElementById('editCardPrice').value = card.priceMarket || 0;
+  document.getElementById('editModal').classList.add('open');
+}
+
+function closeEditModal() {
+  document.getElementById('editModal').classList.remove('open');
+}
+
+// Modal de confirmación expresa de borrado
 function openDeleteModal(target) {
   pendingDeleteTarget = target;
   const modal = document.getElementById('deleteModal');
@@ -432,7 +735,7 @@ async function confirmDeleteAction() {
   await renderAlbum();
 }
 
-// 11. Exportar / Importar Backup JSON
+// Exportar / Importar Backup JSON
 async function exportAlbumJson() {
   const cards = await getAllCards();
   const payload = {
@@ -473,13 +776,29 @@ async function importAlbumJson(file) {
   }
 }
 
-// 12. Inicialización
+// Inicialización
 document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('appVersionBadge').textContent = APP_VERSION;
   await initDB();
   await requestPersistentStorage();
   await startCamera();
   await renderAlbum();
+  setTimeout(hideUpdateBanner, 3200);
+
+  document.getElementById('btnForceUpdateCheck').addEventListener('click', async () => {
+    showUpdateBanner('🔄 Limpiando caché y comprobando nueva versión...');
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    if (swRegistration) {
+      await swRegistration.update();
+      if (swRegistration.waiting) {
+        swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+      }
+    }
+    window.location.replace(`${window.location.pathname}?force=${Date.now()}`);
+  });
 
   const savedKey = localStorage.getItem('pokevault_gemini_key');
   if (savedKey) document.getElementById('geminiApiKey').value = savedKey;
@@ -502,6 +821,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (btn.dataset.tab === 'tab-album') renderAlbum();
     });
   });
+
+  // Cambio de modo de agrupación
+  document.querySelectorAll('.mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeGroupMode = btn.dataset.group;
+      selectedGroupKeys.clear();
+      renderAlbum();
+    });
+  });
+
+  document.getElementById('albumSort').addEventListener('change', renderAlbum);
 
   document.querySelectorAll('.pill-btn').forEach((pill) => {
     pill.addEventListener('click', () => {
@@ -534,9 +866,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('cardForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const supertype = document.getElementById('cardSupertype').value;
+    const pokeType = supertype === 'Pokémon'
+      ? document.getElementById('cardPokemonType').value
+      : 'Sin tipo';
+
     const card = {
       id: crypto.randomUUID(),
       name: document.getElementById('cardName').value.trim(),
+      supertype,
+      pokemonType: pokeType,
+      hp: parseInt(document.getElementById('cardHp').value, 10) || 0,
       set: document.getElementById('cardSet').value.trim(),
       number: document.getElementById('cardNumber').value.trim(),
       rarity: document.getElementById('cardRarity').value,
@@ -561,6 +901,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     showCelebrationToast(`🎉 ¡${card.name} atrapada en tu álbum!`);
   });
 
+  // Guardar edición de carta existente
+  document.getElementById('editCardForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('editCardId').value;
+    const all = await getAllCards();
+    const target = all.find((c) => c.id === id);
+    if (!target) return;
+
+    const supertype = document.getElementById('editCardSupertype').value;
+    target.name = document.getElementById('editCardName').value.trim();
+    target.supertype = supertype;
+    target.pokemonType = supertype === 'Pokémon'
+      ? document.getElementById('editCardPokemonType').value
+      : 'Sin tipo';
+    target.hp = parseInt(document.getElementById('editCardHp').value, 10) || 0;
+    target.priceMarket = parseFloat(document.getElementById('editCardPrice').value) || 0;
+
+    await updateCardInDB(target);
+    closeEditModal();
+    await renderAlbum();
+    showCelebrationToast(`✅ ${target.name} actualizada`);
+  });
+
+  document.getElementById('btnCancelEdit').addEventListener('click', closeEditModal);
   document.getElementById('albumFilter').addEventListener('input', renderAlbum);
 
   document.getElementById('btnSaveApiKey').addEventListener('click', () => {

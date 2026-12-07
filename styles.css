@@ -95,8 +95,21 @@ header {
   white-space: nowrap;
 }
 
+.update-banner {
+  background: linear-gradient(90deg, #2563eb, #7c3aed);
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 800;
+  padding: 8px 16px;
+  text-align: center;
+  display: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.update-banner.active { display: block; }
+
 main {
-  max-width: 760px;
+  max-width: 780px;
   width: 100%;
   margin: 0 auto;
   padding: 16px;
@@ -378,6 +391,64 @@ input:focus, select:focus {
   margin-top: 2px;
 }
 
+/* CONTROLES DE AGRUPACIÓN Y ORDENACIÓN */
+.control-label {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: var(--yellow);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+  margin-top: 12px;
+  display: block;
+}
+
+.control-label:first-child { margin-top: 0; }
+
+.group-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.mode-btn {
+  padding: 10px 8px;
+  font-size: 0.8rem;
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 2px solid var(--border);
+}
+
+.mode-btn.active {
+  background: var(--blue);
+  color: #ffffff;
+  border-color: #93c5fd;
+}
+
+.chip-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.group-chip {
+  padding: 8px 12px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 2px solid var(--border);
+}
+
+.group-chip.selected {
+  background: var(--yellow);
+  color: #0f172a;
+  border-color: var(--yellow);
+}
+
 .filter-pills {
   display: flex;
   gap: 8px;
@@ -397,6 +468,39 @@ input:focus, select:focus {
   background: var(--yellow);
   color: #0f172a;
   border-color: var(--yellow);
+}
+
+/* SECCIONES DE GRUPO EN EL ÁLBUM */
+.album-group-section {
+  margin-bottom: 22px;
+}
+
+.album-group-header {
+  background: linear-gradient(90deg, rgba(59, 130, 246, 0.28), rgba(22, 33, 62, 0.9));
+  border: 2px solid var(--blue);
+  border-radius: 16px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.album-group-title {
+  font-size: 1rem;
+  font-weight: 900;
+  color: var(--yellow);
+}
+
+.album-group-stats {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--green);
+  background: rgba(15, 23, 42, 0.75);
+  padding: 4px 10px;
+  border-radius: 999px;
 }
 
 /* TARJETAS DEL ÁLBUM */
@@ -422,17 +526,31 @@ input:focus, select:focus {
   box-shadow: 0 0 18px rgba(255, 203, 5, 0.25);
 }
 
+.hp-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 2px solid var(--red);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 900;
+  padding: 4px 8px;
+  border-radius: 999px;
+  z-index: 5;
+}
+
 .fav-star-btn {
   position: absolute;
   top: 8px;
   right: 8px;
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border-radius: 50%;
-  background: rgba(15, 23, 42, 0.82);
+  background: rgba(15, 23, 42, 0.85);
   border: 2px solid rgba(255, 203, 5, 0.65);
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   z-index: 5;
 }
 
@@ -453,11 +571,53 @@ input:focus, select:focus {
 }
 
 .album-title { font-size: 0.96rem; font-weight: 900; }
-.album-meta { font-size: 0.76rem; color: var(--muted); font-weight: 700; }
+.album-meta { font-size: 0.75rem; color: var(--muted); font-weight: 700; }
+.album-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.mini-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--text);
+}
+
 .album-price {
   font-size: 1.05rem;
   font-weight: 900;
   color: var(--green);
+}
+
+.card-actions-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.btn-edit-mini {
+  background: var(--surface-2);
+  color: var(--yellow);
+  border: 1.5px solid var(--border);
+  padding: 7px 6px;
+  font-size: 0.74rem;
+  border-radius: 12px;
+}
+
+.btn-del-mini {
+  background: rgba(255, 89, 94, 0.18);
+  color: #fecaca;
+  border: 1.5px solid var(--red);
+  padding: 7px 6px;
+  font-size: 0.74rem;
+  border-radius: 12px;
 }
 
 /* NAVEGACIÓN INFERIOR */
@@ -514,7 +674,7 @@ nav.bottom-nav {
   transform: translateX(-50%) translateY(0);
 }
 
-/* MODAL BORRADO SEGURO */
+/* MODALES */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -532,10 +692,15 @@ nav.bottom-nav {
   background: var(--surface);
   border: 2px solid var(--red);
   border-radius: 22px;
-  max-width: 420px;
+  max-width: 430px;
   width: 100%;
   padding: 22px;
 }
 
+.modal.edit-modal {
+  border-color: var(--yellow);
+}
+
 .modal h3 { color: var(--red); font-size: 1.15rem; margin-bottom: 8px; }
+.modal.edit-modal h3 { color: var(--yellow); }
 .modal p { font-size: 0.9rem; color: var(--muted); line-height: 1.45; margin-bottom: 12px; }
