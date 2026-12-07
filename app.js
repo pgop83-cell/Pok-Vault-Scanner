@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.4.2';
+const APP_VERSION = 'v1.4.3';
 const DB_NAME = 'PokeVaultDeviceDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'cards';
@@ -436,22 +436,35 @@ async function startCamera() {
   guide.style.display = 'block';
   guideLabel.style.display = 'block';
   retakeRow.style.display = 'none';
+  guideLabel.textContent = 'Activando cámara...';
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    stopAutoScanLoop();
+    guideLabel.textContent = 'Cámara no disponible · Usa Galería';
+    return;
+  }
 
   try {
     if (stream) {
       stream.getTracks().forEach((t) => t.stop());
+      stream = null;
     }
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
-      audio: false
-    });
+
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
+        audio: false
+      });
+    } catch (_) {
+      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+
     video.srcObject = stream;
-    video.onloadedmetadata = () => {
-      startAutoScanLoop();
-    };
+    await video.play().catch(() => {});
+    startAutoScanLoop();
   } catch (err) {
     stopAutoScanLoop();
-    guideLabel.textContent = 'Usa el botón Galería para elegir foto';
+    guideLabel.textContent = 'Permite la cámara o usa Galería';
   }
 }
 
@@ -630,8 +643,7 @@ function buildCroppedTopHeaderDataUrl(dataUrl) {
 
 function parseCardOcrText(rawText) {
   const lines = rawText
-    .split(/?
-/)
+    .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l.length >= 3);
 
@@ -682,7 +694,16 @@ async function analyzeCardFree() {
 
   try {
     if (!window.Tesseract) {
-      status.textContent = '⚠️ Sin librería OCR cargada. Escribe el nombre arriba para buscarla gratis.';
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      }).catch(() => {});
+    }
+    if (!window.Tesseract) {
+      status.textContent = '⚠️ Sin conexión para OCR. Escribe el nombre arriba para buscarla gratis.';
       return;
     }
 
