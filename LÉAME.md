@@ -1,5 +1,6 @@
-# PokéVault Scanner (`v1.5.2` - Acceso Directo Google Lens + Mejora Cabecera OCR)
+# PokéVault Scanner (`v1.5.3` - Motor Visual Integrado + IA Visual de Google Opcional)
 
-## Novedades en `v1.5.2`
-- **Botón `🔎 Google Lens`:** Guarda la captura actual en el dispositivo y abre Google Lens para identificar la carta al instante cuando haya brillos intensos.
-- **Prioridad en Cabecera OCR:** Centra la lectura de nombre en las primeras líneas de la carta y filtra palabras de ataques o reglas (como `Gigaplacaje Eléctrico`) para no confundirlas con el nombre del Pokémon.
+## Novedades en `v1.5.3`
+- **Eliminado el enlace externo a la app Google Lens:** Todo ocurre dentro de la propia aplicación sin pedirte instalar nada externo.
+- **IA Visual de Google Integrada (Opcional, gratuita con clave de Google AI Studio en Ajustes):** Analiza la imagen de la carta directamente (reconociendo ilustración, nombre, PS, tipo, colección y rareza incluso con reflejos) y consulta los precios reales en euros automáticamente.
+- **Motor Local Mejorado (Sin clave):** Recorta exactamente el marco de la carta y la franja superior del título en 3 filtros de contraste, y corrige errores de lectura por brillo comparando con un diccionario integrado de Pokémon.

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1c2541" />
-  <title>PokéVault Scanner v1.5.2</title>
+  <title>PokéVault Scanner v1.5.3</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
@@ -15,7 +15,7 @@
     <div class="brand">
       <img src="./icons/icon-192.svg" class="pk-ico pk-ico-lg" alt="PokéVault" />
       <h1>PokéVault</h1>
-      <span class="version-badge" id="appVersionBadge">v1.5.2</span>
+      <span class="version-badge" id="appVersionBadge">v1.5.3</span>
     </div>
     <div class="vault-status" id="persistStatus">
       <img src="./icons/masterball.svg" class="pk-ico" alt="" />
@@ -206,10 +206,19 @@
       </div>
 
       <div class="card-box">
-        <div class="section-title">🆓 Escáner 100% Gratuito y Sin Claves</div>
+        <div class="section-title">🧠 Reconocimiento Visual Inteligente (Tipo Google Lens)</div>
         <p class="helper-text">
-          El reconocimiento visual funciona directamente en tu dispositivo mediante visión artificial local (OCR) + Pokédex TCG oficial, sin necesidad de suscripciones ni API keys.
+          Por defecto la app usa su <strong>motor integrado gratuito</strong> (recorte exacto de la zona del nombre + diccionario de Pokémon + comparación visual de colores de la ilustración + Pokédex TCG).<br><br>
+          Si además quieres el <strong>mismo motor de IA visual de Google</strong> dentro de la propia cámara (para leer al instante cartas con muchos brillos o reflejos sin salir de la app), puedes pegar aquí tu clave gratuita de <strong>Google AI Studio</strong>:
         </p>
+        <div class="form-group">
+          <label for="geminiApiKeyInput">Clave gratuita Google AI Studio (opcional)</label>
+          <input type="password" id="geminiApiKeyInput" placeholder="AIzaSy... (déjalo vacío para modo integrado)" />
+        </div>
+        <div class="btn-row" style="margin-top:10px;">
+          <button type="button" class="btn-primary" id="btnSaveGeminiKey">💾 Guardar Clave</button>
+          <button type="button" class="btn-secondary" id="btnClearGeminiKey">🧹 Borrar Clave</button>
+        </div>
       </div>
 
       <div class="card-box">
@@ -235,7 +244,7 @@
       </div>
 
       <div class="card-box" style="text-align:center; font-size:0.84rem; color:var(--muted); font-weight:700;">
-        PokéVault Scanner · Edición Entrenador · <strong style="color:var(--yellow);">v1.5.2</strong>
+        PokéVault Scanner · Edición Entrenador · <strong style="color:var(--yellow);">v1.5.3</strong>
       </div>
     </section>
   </main>
@@ -272,9 +281,8 @@
             <button type="button" class="btn-primary" id="btnTcgSearch" style="width:auto;padding:10px 12px;">Buscar</button>
           </div>
           <div style="display:flex;gap:6px;margin-top:6px;">
-            <button type="button" class="btn-secondary" id="btnClearOcrName" style="flex:0.85;padding:7px 8px;font-size:0.75rem;">🧹 Limpiar</button>
-            <button type="button" class="btn-magic" id="btnAutoAnalyze" style="flex:1.05;padding:7px 8px;font-size:0.75rem;">🔄 OCR</button>
-            <button type="button" class="btn-primary" id="btnOpenLensSearch" style="flex:1.25;padding:7px 8px;font-size:0.75rem;">🔎 Google Lens</button>
+            <button type="button" class="btn-secondary" id="btnClearOcrName" style="flex:0.9;padding:7px 8px;font-size:0.76rem;">🧹 Limpiar</button>
+            <button type="button" class="btn-magic" id="btnAutoAnalyze" style="flex:1.4;padding:7px 8px;font-size:0.76rem;">✨ Identificar de nuevo</button>
           </div>
         </div>
       </div>
