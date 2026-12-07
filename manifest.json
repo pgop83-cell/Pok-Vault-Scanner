@@ -1,14 +1,14 @@
 {
   "name": "PokéVault Scanner",
   "short_name": "PokéVault",
-  "version": "1.0.0",
-  "description": "Escáner de cartas Pokémon con tasación en Euros (€) y álbum digital local protegido.",
+  "version": "1.1.0",
+  "description": "Escáner de cartas Pokémon para jóvenes entrenadores con valoración en Euros (€) y álbum digital protegido.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0b1120",
-  "theme_color": "#0f172a",
+  "background_color": "#0b132b",
+  "theme_color": "#1c2541",
   "icons": [
     {
       "src": "./icons/icon-192.svg",

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
-  <title>PokéVault Scanner v1.0.0</title>
+  <meta name="theme-color" content="#1c2541" />
+  <title>PokéVault Scanner v1.1.0</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
@@ -13,85 +13,93 @@
 <body>
   <header>
     <div class="brand">
-      <h1>PokéVault Scanner</h1>
-      <span class="version-badge" id="appVersionBadge">v1.0.0</span>
+      <div class="pokeball-dot" aria-hidden="true"></div>
+      <h1>PokéVault</h1>
+      <span class="version-badge" id="appVersionBadge">v1.1.0</span>
     </div>
-    <div class="vault-status" id="persistStatus">🔒 Álbum local protegido</div>
+    <div class="vault-status" id="persistStatus">🔒 Bóveda Protegida</div>
   </header>
+
+  <div class="celebration-toast" id="celebrationToast">🎉 ¡Carta guardada en tu bóveda!</div>
 
   <main>
     <!-- PESTAÑA 1: ESCÁNER -->
     <section id="tab-scanner" class="tab-panel active">
       <div class="card-box">
+        <div class="section-title">📸 Escáner de Cartas</div>
+        <p class="helper-text">Coloca tu carta dentro del marco amarillo y hazle una foto o súbela desde tu galería.</p>
+
         <div class="camera-wrapper">
           <video id="cameraFeed" autoplay playsinline muted></video>
           <img id="previewImg" alt="Vista previa carta" style="display:none;" />
           <div class="card-guide" id="cardGuide"></div>
+          <div class="guide-label" id="guideLabel">Encuadra tu carta aquí</div>
         </div>
 
         <div class="btn-row">
-          <button type="button" class="btn-primary" id="btnCapture">📸 Capturar Carta</button>
-          <label class="btn-secondary btn-label" for="fileInput">🖼️ Subir Foto</label>
+          <button type="button" class="btn-primary" id="btnCapture">📸 ¡Hacer Foto!</button>
+          <label class="btn-secondary btn-label" for="fileInput">🖼️ Galería</label>
           <input type="file" id="fileInput" accept="image/*" capture="environment" hidden />
         </div>
         <div class="btn-row" id="retakeRow" style="display:none;">
-          <button type="button" class="btn-secondary" id="btnRetake">🔄 Volver a Cámara</button>
-          <button type="button" class="btn-secondary" id="btnAutoAnalyze">✨ Identificar con IA</button>
+          <button type="button" class="btn-secondary" id="btnRetake">🔄 Repetir Foto</button>
+          <button type="button" class="btn-magic" id="btnAutoAnalyze">✨ Leer con IA</button>
         </div>
       </div>
 
       <!-- BÚSQUEDA EN POKÉMON TCG API -->
       <div class="card-box">
-        <label for="tcgSearchInput">Buscar carta oficial en Pokémon TCG (cotización real USD → EUR €)</label>
-        <div class="search-bar" style="margin-top:6px;">
-          <input type="text" id="tcgSearchInput" placeholder="Ej: Charizard, Pikachu VMAX, Umbreon..." />
+        <div class="section-title">🔎 Buscar Precio en Euros (€)</div>
+        <p class="helper-text">Escribe el nombre del Pokémon para ver cuánto vale su carta en el mercado.</p>
+        <div class="search-bar">
+          <input type="text" id="tcgSearchInput" placeholder="Ej: Pikachu, Charizard, Eevee..." />
           <button type="button" class="btn-primary" id="btnTcgSearch" style="width:auto;">Buscar</button>
         </div>
-        <div id="tcgStatus" style="font-size:0.8rem; color:var(--muted);"></div>
+        <div id="tcgStatus" style="font-size:0.82rem; color:var(--yellow); margin-top:8px; font-weight:700;"></div>
         <div class="api-results" id="tcgResults"></div>
       </div>
 
       <!-- FICHA DE LA CARTA PARA GUARDAR -->
       <div class="card-box">
-        <h2 style="font-size:1rem; margin-bottom:4px;">Ficha y Valoración (€)</h2>
-        <p style="font-size:0.78rem; color:var(--muted);">Revisa o completa los datos antes de guardarla en el álbum inborrable de este dispositivo.</p>
+        <div class="section-title">📝 Ficha de tu Carta</div>
+        <p class="helper-text">Comprueba el nombre y su valor en euros (€) antes de guardarla en tu álbum.</p>
 
         <form id="cardForm" class="form-grid">
           <div class="form-group full">
-            <label for="cardName">Nombre de la carta *</label>
-            <input type="text" id="cardName" required placeholder="Ej: Charizard ex" />
+            <label for="cardName">Nombre del Pokémon / Carta *</label>
+            <input type="text" id="cardName" required placeholder="Ej: Pikachu VMAX" />
           </div>
 
           <div class="form-group">
-            <label for="cardSet">Expansión / Set</label>
-            <input type="text" id="cardSet" placeholder="Ej: 151 / Obsidian Flames" />
+            <label for="cardSet">Colección / Set</label>
+            <input type="text" id="cardSet" placeholder="Ej: 151, Escarlata y Púrpura" />
           </div>
 
           <div class="form-group">
             <label for="cardNumber">Número</label>
-            <input type="text" id="cardNumber" placeholder="Ej: 199/165" />
+            <input type="text" id="cardNumber" placeholder="Ej: 025/165" />
           </div>
 
           <div class="form-group">
             <label for="cardRarity">Rareza</label>
             <select id="cardRarity">
-              <option value="Común">Común</option>
-              <option value="Infrecuente">Infrecuente</option>
-              <option value="Rara">Rara</option>
-              <option value="Rara Holo">Rara Holo</option>
-              <option value="Ultra Rara (ex / V / GX)">Ultra Rara (ex / V / GX)</option>
-              <option value="Ilustración Especial (SIR / Alt Art)">Ilustración Especial (SIR / Alt Art)</option>
-              <option value="Hiper Rara / Secreta">Hiper Rara / Secreta</option>
+              <option value="Común">⚪ Común</option>
+              <option value="Infrecuente">🟢 Infrecuente</option>
+              <option value="Rara">🔵 Rara</option>
+              <option value="Rara Holo">✨ Rara Holo (Brillante)</option>
+              <option value="Ultra Rara (ex / V / GX)">⚡ Ultra Rara (ex / V / GX)</option>
+              <option value="Ilustración Especial (SIR / Alt Art)">🎨 Ilustración Especial</option>
+              <option value="Hiper Rara / Secreta">👑 Hiper Rara / Dorada</option>
             </select>
           </div>
 
           <div class="form-group">
             <label for="cardCondition">Estado</label>
             <select id="cardCondition">
-              <option value="Mint / Near Mint (NM)">Near Mint (NM)</option>
-              <option value="Excellent (EX)">Excellent (EX)</option>
-              <option value="Good (GD)">Good (GD)</option>
-              <option value="Played (PL)">Played (PL)</option>
+              <option value="Como nueva (NM)">🌟 Como nueva (NM)</option>
+              <option value="Muy buena (EX)">👍 Muy buena (EX)</option>
+              <option value="Jugada (GD)">👌 Jugada (GD)</option>
+              <option value="Gastada (PL)">🩹 Gastada (PL)</option>
             </select>
           </div>
 
@@ -101,7 +109,7 @@
           </div>
 
           <div class="form-group">
-            <label for="priceMarket">Valor Mercado (€) *</label>
+            <label for="priceMarket">Valor en Euros (€) *</label>
             <input type="number" step="0.01" min="0" id="priceMarket" required placeholder="0.00" />
           </div>
 
@@ -111,55 +119,90 @@
           </div>
 
           <div class="form-group">
-            <label for="cardQty">Cantidad</label>
+            <label for="cardQty">¿Cuántas tienes?</label>
             <input type="number" min="1" value="1" id="cardQty" />
           </div>
 
           <div class="form-group full">
-            <label for="cardNotes">Notas adicionales</label>
-            <input type="text" id="cardNotes" placeholder="Primera edición, holo reverse, idioma..." />
+            <label for="cardNotes">Nota especial (opcional)</label>
+            <input type="text" id="cardNotes" placeholder="Ej: Me tocó en un sobre, regalo, brillante..." />
           </div>
 
           <div class="form-group full" style="margin-top:6px;">
-            <button type="submit" class="btn-success">💾 Guardar en el Álbum del Dispositivo</button>
+            <button type="submit" class="btn-success">⭐ ¡Guardar en Mi Álbum!</button>
           </div>
         </form>
       </div>
     </section>
 
-    <!-- PESTAÑA 2: ÁLBUM LOCAL -->
+    <!-- PESTAÑA 2: ÁLBUM LOCAL + INSIGNIAS -->
     <section id="tab-album" class="tab-panel">
       <div class="stats-bar">
         <div class="stat-card">
           <div class="val" id="statTotalCards">0</div>
-          <div class="lbl">Cartas Totales</div>
+          <div class="lbl">Cartas</div>
         </div>
         <div class="stat-card">
-          <div class="val" id="statUniqueCards">0</div>
-          <div class="lbl">Únicas</div>
+          <div class="val" id="statFavCards">0</div>
+          <div class="lbl">Favoritas ⭐</div>
         </div>
         <div class="stat-card">
           <div class="val" id="statTotalValue">0,00 €</div>
-          <div class="lbl">Valor Álbum</div>
+          <div class="lbl">Valor Total</div>
+        </div>
+      </div>
+
+      <!-- INSIGNIAS DE ENTRENADOR -->
+      <div class="card-box">
+        <div class="section-title">🏆 Mis Insignias de Entrenador</div>
+        <div class="badges-grid" id="badgesGrid">
+          <div class="badge-item" id="badge-first">
+            <span class="badge-icon">🥚</span>
+            <span class="badge-name">Primera Carta</span>
+          </div>
+          <div class="badge-item" id="badge-five">
+            <span class="badge-icon">🎒</span>
+            <span class="badge-name">5 Cartas</span>
+          </div>
+          <div class="badge-item" id="badge-holo">
+            <span class="badge-icon">✨</span>
+            <span class="badge-name">Carta Brillante</span>
+          </div>
+          <div class="badge-item" id="badge-ten">
+            <span class="badge-icon">👑</span>
+            <span class="badge-name">10 Cartas</span>
+          </div>
         </div>
       </div>
 
       <div class="card-box">
-        <input type="text" id="albumFilter" placeholder="Filtrar álbum por nombre, set o rareza..." />
+        <input type="text" id="albumFilter" placeholder="Buscar en mi álbum por nombre o colección..." />
+        <div class="filter-pills">
+          <button type="button" class="pill-btn active" data-filter="all">Todas</button>
+          <button type="button" class="pill-btn" data-filter="fav">⭐ Mis Favoritas</button>
+        </div>
       </div>
 
       <div class="album-grid" id="albumGrid"></div>
-      <p id="emptyAlbumMsg" style="text-align:center; color:var(--muted); padding:32px 12px; display:none;">
-        Tu álbum local está vacío. Escanea o añade tu primera carta Pokémon.
+      <p id="emptyAlbumMsg" style="text-align:center; color:var(--muted); padding:32px 12px; display:none; font-weight:700;">
+        ¡Aún no hay cartas aquí! Ve al Escáner y atrapa tu primera carta Pokémon.
       </p>
     </section>
 
-    <!-- PESTAÑA 3: AJUSTES Y SEGURIDAD -->
+    <!-- PESTAÑA 3: AJUSTES Y ZONA ADULTOS -->
     <section id="tab-settings" class="tab-panel">
       <div class="card-box">
-        <h2 style="font-size:1rem; margin-bottom:8px;">🤖 API Key Gemini (Opcional)</h2>
-        <p style="font-size:0.82rem; color:var(--muted); margin-bottom:10px;">
-          Para reconocimiento automático por foto con Gemini Vision, introduce tu API key de Google AI Studio. Se guarda solo en este dispositivo.
+        <div class="section-title">🔊 Efectos de Sonido</div>
+        <p class="helper-text">Activa o silencia el sonido alegre al guardar una carta nueva en el álbum.</p>
+        <button type="button" class="btn-secondary" id="btnToggleSound" style="width:100%;">
+          🔊 Sonido activado
+        </button>
+      </div>
+
+      <div class="card-box">
+        <div class="section-title">🤖 API Key Gemini (Opcional)</div>
+        <p class="helper-text">
+          Para rellenar los datos automáticamente desde la foto con inteligencia artificial, pega tu API key de Google AI Studio.
         </p>
         <div class="search-bar">
           <input type="password" id="geminiApiKey" placeholder="AIzaSy..." />
@@ -168,37 +211,43 @@
       </div>
 
       <div class="card-box">
-        <h2 style="font-size:1rem; margin-bottom:8px;">📦 Copia de Seguridad del Dispositivo</h2>
-        <p style="font-size:0.82rem; color:var(--muted); margin-bottom:12px;">
-          Exporta todo el álbum local a un archivo JSON o importa cartas desde otra copia sin sobrescribir las existentes.
+        <div class="section-title">📦 Copia de Seguridad del Álbum</div>
+        <p class="helper-text">
+          Guarda una copia de todas las cartas de este dispositivo o añade cartas desde otro archivo sin borrar las que ya existen.
         </p>
         <div class="btn-row">
-          <button type="button" class="btn-secondary" id="btnExportJson">⬇️ Exportar Álbum</button>
-          <label class="btn-secondary btn-label" for="importJsonInput">⬆️ Importar JSON</label>
+          <button type="button" class="btn-secondary" id="btnExportJson">⬇️ Guardar Copia</button>
+          <label class="btn-secondary btn-label" for="importJsonInput">⬆️ Cargar Copia</label>
           <input type="file" id="importJsonInput" accept="application/json" hidden />
         </div>
       </div>
 
       <div class="card-box">
-        <h2 style="font-size:1rem; margin-bottom:8px;">🛡️ Protección Anti-Borrado</h2>
-        <p style="font-size:0.82rem; color:var(--muted); margin-bottom:12px;">
-          El álbum reside exclusivamente en la base de datos IndexedDB persistente de este dispositivo. La aplicación nunca borra cartas por sí sola. Solo tú puedes eliminar cartas confirmando explícitamente la acción.
+        <div class="section-title" style="color:var(--red);">🛡️ Zona Protegida (Anti-Borrado)</div>
+        <p class="helper-text">
+          El álbum de este dispositivo es inborrable por la aplicación. Solo se puede eliminar una carta o vaciar el álbum escribiendo <strong>ELIMINAR</strong> expresamente.
         </p>
         <button type="button" class="btn-danger" id="btnRequestWipeAll" style="width:100%;">
-          🗑️ Solicitar borrado completo del álbum...
+          🗑️ Vaciar todo el álbum (requiere confirmación)...
         </button>
       </div>
 
-      <div class="card-box" style="text-align:center; font-size:0.8rem; color:var(--muted);">
-        PokéVault Scanner · Versión <strong style="color:var(--text);">v1.0.0</strong>
+      <div class="card-box" style="text-align:center; font-size:0.84rem; color:var(--muted); font-weight:700;">
+        PokéVault Scanner · Edición Entrenador · <strong style="color:var(--yellow);">v1.1.0</strong>
       </div>
     </section>
   </main>
 
   <nav class="bottom-nav">
-    <button type="button" class="nav-btn active" data-tab="tab-scanner">📷<span>Escáner</span></button>
-    <button type="button" class="nav-btn" data-tab="tab-album">🗂️<span>Mi Álbum</span></button>
-    <button type="button" class="nav-btn" data-tab="tab-settings">⚙️<span>Ajustes</span></button>
+    <button type="button" class="nav-btn active" data-tab="tab-scanner">
+      <span class="ico">📸</span><span>Escáner</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="tab-album">
+      <span class="ico">🗂️</span><span>Mi Álbum</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="tab-settings">
+      <span class="ico">⚙️</span><span>Ajustes</span>
+    </button>
   </nav>
 
   <!-- MODAL DE CONFIRMACIÓN EXPLÍCITA DE BORRADO -->
@@ -206,7 +255,7 @@
     <div class="modal">
       <h3>⚠️ Confirmación Expresa Requerida</h3>
       <p id="deleteModalText">
-        Por seguridad, ninguna carta se elimina sin confirmación explícita. Escribe <strong>ELIMINAR</strong> para confirmar.
+        Por seguridad, ninguna carta se borra sin pedirlo expresamente. Escribe <strong>ELIMINAR</strong> para confirmar.
       </p>
       <input type="text" id="deleteConfirmInput" placeholder="Escribe ELIMINAR" autocomplete="off" />
       <div class="btn-row" style="margin-top:14px;">

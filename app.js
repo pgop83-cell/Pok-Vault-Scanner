@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.0.0';
+const APP_VERSION = 'v1.1.0';
 const DB_NAME = 'PokeVaultDeviceDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'cards';
@@ -8,6 +8,7 @@ let db = null;
 let stream = null;
 let currentImageDataUrl = '';
 let pendingDeleteTarget = null; // { type: 'single', id } | { type: 'all' }
+let activeAlbumPill = 'all'; // 'all' | 'fav'
 
 // 1. Registro Service Worker PWA
 if ('serviceWorker' in navigator) {
@@ -21,13 +22,44 @@ async function requestPersistentStorage() {
   const statusEl = document.getElementById('persistStatus');
   if (navigator.storage && navigator.storage.persist) {
     const granted = await navigator.storage.persist();
-    statusEl.textContent = granted
-      ? '🔒 Álbum blindado (Persistente)'
-      : '🛡️ Álbum local guardado';
+    statusEl.textContent = granted ? '🔒 Bóveda Blindada' : '🛡️ Álbum Local';
   }
 }
 
-// 3. Inicialización de IndexedDB
+// 3. Efecto de sonido suave con Web Audio API (sin archivos externos)
+function isSoundEnabled() {
+  return localStorage.getItem('pokevault_sound') !== 'off';
+}
+
+function playCatchChime() {
+  if (!isSoundEnabled()) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.08, ctx.currentTime + i * 0.09);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.09 + 0.25);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.09);
+      osc.stop(ctx.currentTime + i * 0.09 + 0.26);
+    });
+  } catch (_) {}
+}
+
+function showCelebrationToast(msg) {
+  const toast = document.getElementById('celebrationToast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2800);
+}
+
+// 4. Inicialización de IndexedDB (compatible con v1.0.0 sin perder cartas previas)
 function initDB() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -64,6 +96,15 @@ function addCardToDB(card) {
   });
 }
 
+function updateCardInDB(card) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const req = tx.objectStore(STORE_NAME).put(card);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
 function deleteCardFromDB(id) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
@@ -82,16 +123,18 @@ function clearAllCardsFromDB() {
   });
 }
 
-// 4. Gestión de Cámara
+// 5. Gestión de Cámara
 async function startCamera() {
   const video = document.getElementById('cameraFeed');
   const preview = document.getElementById('previewImg');
   const guide = document.getElementById('cardGuide');
+  const guideLabel = document.getElementById('guideLabel');
   const retakeRow = document.getElementById('retakeRow');
 
   preview.style.display = 'none';
   video.style.display = 'block';
   guide.style.display = 'block';
+  guideLabel.style.display = 'block';
   retakeRow.style.display = 'none';
 
   try {
@@ -104,7 +147,7 @@ async function startCamera() {
     });
     video.srcObject = stream;
   } catch (err) {
-    console.warn('Cámara no disponible:', err);
+    guideLabel.textContent = 'Usa el botón Galería para elegir foto';
   }
 }
 
@@ -126,23 +169,25 @@ function showCapturedImage(dataUrl) {
   const video = document.getElementById('cameraFeed');
   const preview = document.getElementById('previewImg');
   const guide = document.getElementById('cardGuide');
+  const guideLabel = document.getElementById('guideLabel');
   const retakeRow = document.getElementById('retakeRow');
 
   preview.src = dataUrl;
   preview.style.display = 'block';
   video.style.display = 'none';
   guide.style.display = 'none';
+  guideLabel.style.display = 'none';
   retakeRow.style.display = 'grid';
 }
 
-// 5. Búsqueda en Pokémon TCG API y conversión USD -> EUR
+// 6. Búsqueda en Pokémon TCG API y conversión USD -> EUR
 async function searchPokemonTCG() {
   const query = document.getElementById('tcgSearchInput').value.trim();
   const status = document.getElementById('tcgStatus');
   const container = document.getElementById('tcgResults');
   if (!query) return;
 
-  status.textContent = 'Buscando cotizaciones oficiales...';
+  status.textContent = 'Buscando cartas en la Pokédex de precios...';
   container.innerHTML = '';
 
   try {
@@ -153,11 +198,11 @@ async function searchPokemonTCG() {
     const cards = data.data || [];
 
     if (!cards.length) {
-      status.textContent = 'Sin resultados exactos. Prueba solo con el nombre del Pokémon.';
+      status.textContent = 'No encontramos ese nombre exacto. Prueba solo con el nombre del Pokémon.';
       return;
     }
 
-    status.textContent = `Selecciona una edición (${cards.length} encontradas):`;
+    status.textContent = `Toca tu carta (${cards.length} encontradas):`;
     cards.forEach((c) => {
       const prices = c.tcgplayer?.prices || {};
       const priceObj =
@@ -191,28 +236,29 @@ async function searchPokemonTCG() {
           currentImageDataUrl = c.images.large;
           showCapturedImage(currentImageDataUrl);
         }
+        showCelebrationToast(`✅ Datos de ${c.name} cargados`);
       });
       container.appendChild(el);
     });
   } catch (err) {
-    status.textContent = 'Error de red al consultar Pokémon TCG API.';
+    status.textContent = 'Sin conexión para buscar precios. Puedes escribirlos tú mismo abajo.';
   }
 }
 
-// 6. Análisis opcional con Gemini Vision
+// 7. Análisis opcional con Gemini Vision
 async function analyzeWithGemini() {
   const apiKey = localStorage.getItem('pokevault_gemini_key');
   if (!apiKey) {
-    alert('Configura tu API Key de Gemini en la pestaña Ajustes o usa el buscador de Pokémon TCG.');
+    alert('Pide a un adulto que configure la API Key de Gemini en Ajustes o usa el buscador de arriba.');
     return;
   }
   if (!currentImageDataUrl || !currentImageDataUrl.startsWith('data:image')) {
-    alert('Primero captura o sube una imagen de la carta.');
+    alert('Primero haz una foto o elige una imagen de la galería.');
     return;
   }
 
   const btn = document.getElementById('btnAutoAnalyze');
-  btn.textContent = '⏳ Analizando...';
+  btn.textContent = '⏳ Leyendo carta...';
   btn.disabled = true;
 
   try {
@@ -246,42 +292,63 @@ async function analyzeWithGemini() {
       if (parsed.priceMinEur) document.getElementById('priceMin').value = parsed.priceMinEur;
       if (parsed.priceMarketEur) document.getElementById('priceMarket').value = parsed.priceMarketEur;
       if (parsed.priceMaxEur) document.getElementById('priceMax').value = parsed.priceMaxEur;
+      showCelebrationToast('✨ ¡Carta leída con éxito!');
     }
   } catch (err) {
-    alert('No se pudo completar el análisis automático.');
+    alert('No se pudo leer la carta automáticamente.');
   } finally {
-    btn.textContent = '✨ Identificar con IA';
+    btn.textContent = '✨ Leer con IA';
     btn.disabled = false;
   }
 }
 
-// 7. Renderizado del Álbum
+// 8. Actualizar Insignias de Entrenador
+function updateTrainerBadges(cards, totalQty) {
+  const hasSpecial = cards.some((c) => {
+    const r = (c.rarity || '').toLowerCase();
+    return r.includes('holo') || r.includes('ultra') || r.includes('especial') || r.includes('hiper');
+  });
+
+  document.getElementById('badge-first').classList.toggle('unlocked', totalQty >= 1);
+  document.getElementById('badge-five').classList.toggle('unlocked', totalQty >= 5);
+  document.getElementById('badge-holo').classList.toggle('unlocked', hasSpecial);
+  document.getElementById('badge-ten').classList.toggle('unlocked', totalQty >= 10);
+}
+
+// 9. Renderizado del Álbum
 async function renderAlbum() {
   const cards = await getAllCards();
-  const filter = document.getElementById('albumFilter').value.trim().toLowerCase();
+  const filterText = document.getElementById('albumFilter').value.trim().toLowerCase();
   const grid = document.getElementById('albumGrid');
   const emptyMsg = document.getElementById('emptyAlbumMsg');
 
-  const filtered = cards.filter(
-    (c) =>
-      c.name.toLowerCase().includes(filter) ||
-      (c.set || '').toLowerCase().includes(filter) ||
-      (c.rarity || '').toLowerCase().includes(filter)
-  );
-
   let totalQty = 0;
+  let favCount = 0;
   let totalEur = 0;
+
   cards.forEach((c) => {
     const q = Number(c.qty) || 1;
     totalQty += q;
+    if (c.favorite) favCount++;
     totalEur += (Number(c.priceMarket) || 0) * q;
   });
 
   document.getElementById('statTotalCards').textContent = totalQty;
-  document.getElementById('statUniqueCards').textContent = cards.length;
+  document.getElementById('statFavCards').textContent = favCount;
   document.getElementById('statTotalValue').textContent = totalEur.toLocaleString('es-ES', {
     style: 'currency',
     currency: 'EUR'
+  });
+
+  updateTrainerBadges(cards, totalQty);
+
+  const filtered = cards.filter((c) => {
+    if (activeAlbumPill === 'fav' && !c.favorite) return false;
+    return (
+      c.name.toLowerCase().includes(filterText) ||
+      (c.set || '').toLowerCase().includes(filterText) ||
+      (c.rarity || '').toLowerCase().includes(filterText)
+    );
   });
 
   grid.innerHTML = '';
@@ -289,32 +356,44 @@ async function renderAlbum() {
 
   filtered.forEach((card) => {
     const item = document.createElement('article');
-    item.className = 'album-item';
+    item.className = `album-item ${card.favorite ? 'is-fav' : ''}`;
     const imgSrc = card.image || './icons/icon-512.svg';
     item.innerHTML = `
+      <button type="button" class="fav-star-btn" title="Marcar como favorita">
+        ${card.favorite ? '⭐' : '☆'}
+      </button>
       <img src="${imgSrc}" alt="${card.name}" loading="lazy" />
       <div class="album-info">
         <div>
           <div class="album-title">${card.name} ${card.qty > 1 ? `(x${card.qty})` : ''}</div>
-          <div class="album-meta">${card.set || 'Set desconocido'} · ${card.number || '-'}</div>
-          <div class="album-meta">${card.rarity} · ${card.condition}</div>
+          <div class="album-meta">${card.set || 'Colección propia'} · ${card.number || '-'}</div>
+          <div class="album-meta">${card.rarity}</div>
         </div>
         <div>
           <div class="album-price">${Number(card.priceMarket).toFixed(2)} €</div>
-          <button type="button" class="btn-danger" style="width:100%;margin-top:8px;padding:7px;font-size:0.78rem;">
-            Eliminar carta
+          <button type="button" class="btn-danger delete-card-btn" style="width:100%;margin-top:8px;padding:7px;font-size:0.76rem;">
+            Borrar
           </button>
         </div>
       </div>
     `;
-    item.querySelector('button').addEventListener('click', () => {
+
+    item.querySelector('.fav-star-btn').addEventListener('click', async () => {
+      card.favorite = !card.favorite;
+      await updateCardInDB(card);
+      if (card.favorite) showCelebrationToast(`⭐ ¡${card.name} marcada como favorita!`);
+      await renderAlbum();
+    });
+
+    item.querySelector('.delete-card-btn').addEventListener('click', () => {
       openDeleteModal({ type: 'single', id: card.id, name: card.name });
     });
+
     grid.appendChild(item);
   });
 }
 
-// 8. Modal de confirmación expresa de borrado
+// 10. Modal de confirmación expresa de borrado
 function openDeleteModal(target) {
   pendingDeleteTarget = target;
   const modal = document.getElementById('deleteModal');
@@ -324,8 +403,8 @@ function openDeleteModal(target) {
   input.value = '';
   text.innerHTML =
     target.type === 'all'
-      ? 'Vas a eliminar <strong>TODAS</strong> las cartas guardadas en este dispositivo. Escribe <strong>ELIMINAR</strong> para confirmar.'
-      : `Vas a eliminar <strong>${target.name}</strong> de tu álbum local. Escribe <strong>ELIMINAR</strong> para confirmar.`;
+      ? 'Vas a borrar <strong>TODAS</strong> las cartas de este dispositivo. Escribe <strong>ELIMINAR</strong> para confirmar.'
+      : `Vas a borrar <strong>${target.name}</strong> de tu álbum. Escribe <strong>ELIMINAR</strong> para confirmar.`;
 
   modal.classList.add('open');
   input.focus();
@@ -339,7 +418,7 @@ function closeDeleteModal() {
 async function confirmDeleteAction() {
   const val = document.getElementById('deleteConfirmInput').value.trim();
   if (val !== 'ELIMINAR' || !pendingDeleteTarget) {
-    alert('Debes escribir exactamente ELIMINAR en mayúsculas para autorizar el borrado.');
+    alert('Debes escribir exactamente ELIMINAR en mayúsculas para confirmar.');
     return;
   }
 
@@ -353,7 +432,7 @@ async function confirmDeleteAction() {
   await renderAlbum();
 }
 
-// 9. Exportar / Importar Backup JSON
+// 11. Exportar / Importar Backup JSON
 async function exportAlbumJson() {
   const cards = await getAllCards();
   const payload = {
@@ -387,14 +466,14 @@ async function importAlbumJson(file) {
         added++;
       }
     }
-    alert(`Importación completada: ${added} cartas nuevas añadidas sin sobrescribir las anteriores.`);
+    showCelebrationToast(`📦 ¡${added} cartas nuevas añadidas!`);
     await renderAlbum();
   } catch (err) {
     alert('Archivo JSON no válido.');
   }
 }
 
-// 10. Inicialización de eventos
+// 12. Inicialización
 document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('appVersionBadge').textContent = APP_VERSION;
   await initDB();
@@ -405,7 +484,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   const savedKey = localStorage.getItem('pokevault_gemini_key');
   if (savedKey) document.getElementById('geminiApiKey').value = savedKey;
 
-  // Navegación por pestañas
+  const soundBtn = document.getElementById('btnToggleSound');
+  soundBtn.textContent = isSoundEnabled() ? '🔊 Sonido activado' : '🔇 Sonido silenciado';
+  soundBtn.addEventListener('click', () => {
+    const next = isSoundEnabled() ? 'off' : 'on';
+    localStorage.setItem('pokevault_sound', next);
+    soundBtn.textContent = next === 'on' ? '🔊 Sonido activado' : '🔇 Sonido silenciado';
+    if (next === 'on') playCatchChime();
+  });
+
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
@@ -413,6 +500,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       btn.classList.add('active');
       document.getElementById(btn.dataset.tab).classList.add('active');
       if (btn.dataset.tab === 'tab-album') renderAlbum();
+    });
+  });
+
+  document.querySelectorAll('.pill-btn').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      document.querySelectorAll('.pill-btn').forEach((p) => p.classList.remove('active'));
+      pill.classList.add('active');
+      activeAlbumPill = pill.dataset.filter;
+      renderAlbum();
     });
   });
 
@@ -451,6 +547,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       qty: parseInt(document.getElementById('cardQty').value, 10) || 1,
       notes: document.getElementById('cardNotes').value.trim(),
       image: currentImageDataUrl,
+      favorite: false,
       createdAt: Date.now()
     };
 
@@ -460,7 +557,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     currentImageDataUrl = '';
     startCamera();
     await renderAlbum();
-    alert(`"${card.name}" guardada en el álbum local del dispositivo.`);
+    playCatchChime();
+    showCelebrationToast(`🎉 ¡${card.name} atrapada en tu álbum!`);
   });
 
   document.getElementById('albumFilter').addEventListener('input', renderAlbum);
@@ -468,7 +566,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('btnSaveApiKey').addEventListener('click', () => {
     const val = document.getElementById('geminiApiKey').value.trim();
     localStorage.setItem('pokevault_gemini_key', val);
-    alert('API Key guardada localmente en este dispositivo.');
+    showCelebrationToast('🔑 API Key guardada en este dispositivo');
   });
 
   document.getElementById('btnExportJson').addEventListener('click', exportAlbumJson);
