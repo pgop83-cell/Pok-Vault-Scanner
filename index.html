@@ -4,22 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1c2541" />
-  <title>PokéVault Scanner v1.4.3</title>
+  <title>PokéVault Scanner v1.5.0</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
+<body class="scanner-mode">
   <header>
     <div class="brand">
       <img src="./icons/icon-192.svg" class="pk-ico pk-ico-lg" alt="PokéVault" />
       <h1>PokéVault</h1>
-      <span class="version-badge" id="appVersionBadge">v1.4.3</span>
+      <span class="version-badge" id="appVersionBadge">v1.5.0</span>
     </div>
     <div class="vault-status" id="persistStatus">
       <img src="./icons/masterball.svg" class="pk-ico" alt="" />
-      <span>Bóveda Protegida</span>
+      <span>Bóveda Blindada</span>
     </div>
   </header>
 
@@ -27,173 +27,39 @@
   <div class="celebration-toast" id="celebrationToast">🎉 ¡Carta guardada en tu bóveda!</div>
 
   <main>
-    <!-- PESTAÑA 1: ESCÁNER -->
-    <section id="tab-scanner" class="tab-panel active">
-      <div class="card-box">
-        <div class="section-title" style="justify-content:space-between; flex-wrap:wrap;">
-          <span style="display:inline-flex;align-items:center;gap:8px;">
-            <img src="./icons/nav-scanner.svg" class="pk-ico" alt="" />
-            <span>Escáner Automático en Vivo</span>
-          </span>
-          <button type="button" class="tactile-btn pressed" id="btnToggleAutoScan" style="padding:6px 12px;font-size:0.76rem;">
-            ⚡ Auto-Escáner: ON
-          </button>
-        </div>
-        <p class="helper-text">Encuadra la carta en el marco: la cámara la detectará, sacará la foto y rellenará sus datos sola (100% gratis).</p>
-
-        <div class="camera-wrapper">
-          <video id="cameraFeed" autoplay playsinline muted></video>
-          <img id="previewImg" alt="Vista previa carta" style="display:none;" />
-          <div class="card-guide" id="cardGuide"></div>
-          <div class="scan-laser" id="scanLaser"></div>
-          <div class="guide-label" id="guideLabel">Iniciando visión automática...</div>
-        </div>
-
-        <div class="btn-row">
-          <button type="button" class="btn-primary" id="btnCapture">
-            <img src="./icons/pokeball.svg" class="pk-ico" alt="" />
-            <span>Foto Manual</span>
-          </button>
-          <label class="btn-secondary btn-label" for="fileInput">
-            <img src="./icons/nav-album.svg" class="pk-ico" alt="" />
-            <span>Galería</span>
-          </label>
-          <input type="file" id="fileInput" accept="image/*" capture="environment" hidden />
-        </div>
-        <div class="btn-row" id="retakeRow" style="display:none;">
-          <button type="button" class="btn-secondary" id="btnRetake">🔄 Escanear Otra Carta</button>
-          <button type="button" class="btn-magic" id="btnAutoAnalyze">
-            <img src="./icons/badge-brillante.svg" class="pk-ico" alt="" />
-            <span>Re-leer Carta</span>
-          </button>
-        </div>
+    <!-- PESTAÑA 1: ESCÁNER A PANTALLA COMPLETA SIN SCROLL -->
+    <section id="tab-scanner" class="tab-panel active scanner-fullscreen-panel">
+      <div class="scanner-top-bar">
+        <span class="scanner-title-mini">
+          <img src="./icons/nav-scanner.svg" class="pk-ico" alt="" />
+          <span>Escáner Instantáneo</span>
+        </span>
+        <button type="button" class="tactile-btn pressed" id="btnToggleAutoScan">
+          ⚡ Auto-Detección: ON
+        </button>
       </div>
 
-      <!-- BÚSQUEDA EN POKÉMON TCG API -->
-      <div class="card-box">
-        <div class="section-title">
-          <img src="./icons/greatball.svg" class="pk-ico" alt="" />
-          <span>Buscar Carta, PS y Precio (€)</span>
-        </div>
-        <p class="helper-text">Escribe el nombre del Pokémon o carta para rellenar automáticamente su tipo, PS y precio.</p>
-        <div class="search-bar">
-          <input type="text" id="tcgSearchInput" placeholder="Ej: Pikachu, Charizard, Eevee..." />
-          <button type="button" class="btn-primary" id="btnTcgSearch" style="width:auto;">Buscar</button>
-        </div>
-        <div id="tcgStatus" style="font-size:0.82rem; color:var(--yellow); margin-top:8px; font-weight:700;"></div>
-        <div class="api-results" id="tcgResults"></div>
+      <div class="camera-wrapper full-viewport-cam">
+        <video id="cameraFeed" autoplay playsinline muted></video>
+        <img id="previewImg" alt="Vista previa carta" style="display:none;" />
+        <div class="card-guide" id="cardGuide"></div>
+        <div class="scan-laser" id="scanLaser"></div>
+        <div class="guide-label" id="guideLabel">Activando cámara...</div>
       </div>
 
-      <!-- FICHA DE LA CARTA PARA GUARDAR -->
-      <div class="card-box">
-        <div class="section-title">
-          <img src="./icons/cat-pokemon.svg" class="pk-ico" alt="" />
-          <span>Ficha de tu Carta</span>
-        </div>
-        <p class="helper-text">Elige el tipo de carta, tipo de Pokémon, puntos de vida (PS) y valor en euros (€).</p>
-
-        <form id="cardForm" class="form-grid">
-          <div class="form-group full">
-            <label for="cardName">Nombre de la Carta *</label>
-            <input type="text" id="cardName" required placeholder="Ej: Charizard ex" />
-          </div>
-
-          <div class="form-group">
-            <label for="cardSupertype">Tipo de Carta</label>
-            <select id="cardSupertype">
-              <option value="Pokémon">Pokémon</option>
-              <option value="Entrenador">Entrenador</option>
-              <option value="Energía">Energía</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="cardPokemonType">Tipo de Pokémon</label>
-            <select id="cardPokemonType">
-              <option value="Fuego">Fuego</option>
-              <option value="Agua">Agua</option>
-              <option value="Planta">Planta</option>
-              <option value="Rayo">Rayo / Eléctrico</option>
-              <option value="Psíquico">Psíquico</option>
-              <option value="Lucha">Lucha</option>
-              <option value="Oscuro">Oscuro</option>
-              <option value="Metálico">Metálico</option>
-              <option value="Dragón">Dragón</option>
-              <option value="Incoloro">Incoloro / Normal</option>
-              <option value="Sin tipo">Sin tipo (Entrenador/Otra)</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="cardHp">Puntos de Vida (PS / HP)</label>
-            <input type="number" step="10" min="0" max="999" id="cardHp" placeholder="Ej: 120" />
-          </div>
-
-          <div class="form-group">
-            <label for="cardRarity">Rareza</label>
-            <select id="cardRarity">
-              <option value="Común">Común</option>
-              <option value="Infrecuente">Infrecuente</option>
-              <option value="Rara">Rara</option>
-              <option value="Rara Holo">Rara Holo (Brillante)</option>
-              <option value="Ultra Rara (ex / V / GX)">Ultra Rara (ex / V / GX)</option>
-              <option value="Ilustración Especial (SIR / Alt Art)">Ilustración Especial</option>
-              <option value="Hiper Rara / Secreta">Hiper Rara / Dorada</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="cardSet">Colección / Set</label>
-            <input type="text" id="cardSet" placeholder="Ej: 151, Escarlata y Púrpura" />
-          </div>
-
-          <div class="form-group">
-            <label for="cardNumber">Número</label>
-            <input type="text" id="cardNumber" placeholder="Ej: 199/165" />
-          </div>
-
-          <div class="form-group">
-            <label for="cardCondition">Estado</label>
-            <select id="cardCondition">
-              <option value="Como nueva (NM)">Como nueva (NM)</option>
-              <option value="Muy buena (EX)">Muy buena (EX)</option>
-              <option value="Jugada (GD)">Jugada (GD)</option>
-              <option value="Gastada (PL)">Gastada (PL)</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="cardQty">¿Cuántas tienes?</label>
-            <input type="number" min="1" value="1" id="cardQty" />
-          </div>
-
-          <div class="form-group">
-            <label for="priceMin">Precio Mínimo (€)</label>
-            <input type="number" step="0.01" min="0" id="priceMin" placeholder="0.00" />
-          </div>
-
-          <div class="form-group">
-            <label for="priceMarket">Valor en Euros (€) *</label>
-            <input type="number" step="0.01" min="0" id="priceMarket" required placeholder="0.00" />
-          </div>
-
-          <div class="form-group">
-            <label for="priceMax">Precio Máximo (€)</label>
-            <input type="number" step="0.01" min="0" id="priceMax" placeholder="0.00" />
-          </div>
-
-          <div class="form-group">
-            <label for="cardNotes">Nota especial</label>
-            <input type="text" id="cardNotes" placeholder="Sobre, regalo..." />
-          </div>
-
-          <div class="form-group full" style="margin-top:6px;">
-            <button type="submit" class="btn-success">
-              <img src="./icons/pokeball.svg" class="pk-ico" alt="" />
-              <span>¡Guardar en Mi Álbum!</span>
-            </button>
-          </div>
-        </form>
+      <div class="scanner-bottom-controls">
+        <button type="button" class="btn-primary" id="btnCapture">
+          <img src="./icons/pokeball.svg" class="pk-ico" alt="" />
+          <span>Foto Manual</span>
+        </button>
+        <label class="btn-secondary btn-label" for="fileInput">
+          <img src="./icons/nav-album.svg" class="pk-ico" alt="" />
+          <span>Galería</span>
+        </label>
+        <input type="file" id="fileInput" accept="image/*" capture="environment" hidden />
+        <button type="button" class="btn-magic" id="btnManualEntry">
+          <span>✏️ Manual</span>
+        </button>
       </div>
     </section>
 
@@ -369,7 +235,7 @@
       </div>
 
       <div class="card-box" style="text-align:center; font-size:0.84rem; color:var(--muted); font-weight:700;">
-        PokéVault Scanner · Edición Entrenador · <strong style="color:var(--yellow);">v1.4.3</strong>
+        PokéVault Scanner · Edición Entrenador · <strong style="color:var(--yellow);">v1.5.0</strong>
       </div>
     </section>
   </main>
@@ -388,6 +254,118 @@
       <span>Ajustes</span>
     </button>
   </nav>
+
+  <!-- VENTANA MODAL DE RESULTADO AL DETECTAR CARTA (GUARDAR EN ÁLBUM O ESCANEAR OTRA) -->
+  <div class="modal-backdrop" id="scanResultModal">
+    <div class="modal result-modal">
+      <div class="result-modal-header">
+        <h3>✨ Carta Detectada</h3>
+        <button type="button" class="btn-secondary btn-mini-close" id="btnCloseResultModal">✕</button>
+      </div>
+
+      <div class="result-preview-row">
+        <img id="modalCardPreview" alt="Carta capturada" />
+        <div class="result-status-box">
+          <div id="tcgStatus" class="result-status-text">🔍 Analizando carta...</div>
+          <div class="search-bar" style="margin-top:8px;">
+            <input type="text" id="tcgSearchInput" placeholder="Corregir nombre..." />
+            <button type="button" class="btn-primary" id="btnTcgSearch" style="width:auto;padding:10px 12px;">Buscar</button>
+          </div>
+          <button type="button" class="btn-magic" id="btnAutoAnalyze" style="width:100%;margin-top:8px;padding:9px 10px;font-size:0.82rem;">
+            🔄 Re-leer Foto
+          </button>
+        </div>
+      </div>
+
+      <div class="api-results" id="tcgResults"></div>
+
+      <form id="cardForm" class="form-grid" style="margin-top:10px;">
+        <div class="form-group full">
+          <label for="cardName">Nombre de la Carta *</label>
+          <input type="text" id="cardName" required placeholder="Ej: Coalossal VMAX" />
+        </div>
+
+        <div class="form-group">
+          <label for="cardSupertype">Tipo de Carta</label>
+          <select id="cardSupertype">
+            <option value="Pokémon">Pokémon</option>
+            <option value="Entrenador">Entrenador</option>
+            <option value="Energía">Energía</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="cardPokemonType">Tipo de Pokémon</label>
+          <select id="cardPokemonType">
+            <option value="Fuego">Fuego</option>
+            <option value="Agua">Agua</option>
+            <option value="Planta">Planta</option>
+            <option value="Rayo">Rayo / Eléctrico</option>
+            <option value="Psíquico">Psíquico</option>
+            <option value="Lucha">Lucha</option>
+            <option value="Oscuro">Oscuro</option>
+            <option value="Metálico">Metálico</option>
+            <option value="Dragón">Dragón</option>
+            <option value="Incoloro">Incoloro / Normal</option>
+            <option value="Sin tipo">Sin tipo (Entrenador/Otra)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="cardHp">Puntos de Vida (PS)</label>
+          <input type="number" step="10" min="0" max="999" id="cardHp" placeholder="Ej: 330" />
+        </div>
+
+        <div class="form-group">
+          <label for="priceMarket">Valor en Euros (€) *</label>
+          <input type="number" step="0.01" min="0" id="priceMarket" required placeholder="0.00" />
+        </div>
+
+        <div class="form-group">
+          <label for="cardRarity">Rareza</label>
+          <select id="cardRarity">
+            <option value="Común">Común</option>
+            <option value="Infrecuente">Infrecuente</option>
+            <option value="Rara">Rara</option>
+            <option value="Rara Holo">Rara Holo (Brillante)</option>
+            <option value="Ultra Rara (ex / V / GX)">Ultra Rara (ex / V / GX)</option>
+            <option value="Ilustración Especial (SIR / Alt Art)">Ilustración Especial</option>
+            <option value="Hiper Rara / Secreta">Hiper Rara / Dorada</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="cardSet">Colección / Set</label>
+          <input type="text" id="cardSet" placeholder="Ej: Voltaje Vívido" />
+        </div>
+
+        <div class="form-group">
+          <label for="cardNumber">Número</label>
+          <input type="text" id="cardNumber" placeholder="Ej: 189/185" />
+        </div>
+
+        <div class="form-group">
+          <label for="cardQty">¿Cuántas tienes?</label>
+          <input type="number" min="1" value="1" id="cardQty" />
+        </div>
+
+        <input type="hidden" id="cardCondition" value="Como nueva (NM)" />
+        <input type="hidden" id="priceMin" value="0" />
+        <input type="hidden" id="priceMax" value="0" />
+        <input type="hidden" id="cardNotes" value="" />
+
+        <div class="form-group full modal-decision-bar">
+          <button type="button" class="btn-secondary" id="btnScanAnotherModal">
+            🔄 Escanear Otra
+          </button>
+          <button type="submit" class="btn-success">
+            <img src="./icons/pokeball.svg" class="pk-ico" alt="" />
+            <span>Guardar en Álbum</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- MODAL DE CONFIRMACIÓN EXPLÍCITA DE BORRADO -->
   <div class="modal-backdrop" id="deleteModal">

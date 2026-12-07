@@ -1,8 +1,8 @@
 {
   "name": "PokéVault Scanner",
   "short_name": "PokéVault",
-  "version": "1.4.3",
-  "description": "Escáner automático de cartas Pokémon 100% gratuito con detección en vivo por cámara, OCR local y valoración en euros.",
+  "version": "1.5.0",
+  "description": "Escáner instantáneo en pantalla completa de cartas Pokémon con OCR multicapa gratuito, búsqueda Pokédex TCG y valoración en euros.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
