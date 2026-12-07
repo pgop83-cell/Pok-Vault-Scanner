@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <circle cx="64" cy="64" r="52" fill="#f59e0b" stroke="#fef08a" stroke-width="8"/>
+  <circle cx="64" cy="64" r="38" fill="none" stroke="#b45309" stroke-width="4" stroke-dasharray="8 6"/>
+  <text x="64" y="81" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="54" fill="#0f172a">€</text>
+</svg>

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'pokevault-cache-';
-const CACHE_NAME = 'pokevault-cache-v1.3.0';
+const CACHE_NAME = 'pokevault-cache-v1.4.0';
 const ASSETS = [
   './',
   './index.html',
@@ -7,8 +7,35 @@ const ASSETS = [
   './app.js',
   './manifest.json',
   './VERSION',
+  './icons/badge-brillante.svg',
+  './icons/badge-corona.svg',
+  './icons/badge-huevo.svg',
+  './icons/badge-mochila.svg',
+  './icons/cat-energia.svg',
+  './icons/cat-entrenador.svg',
+  './icons/cat-pokemon.svg',
+  './icons/greatball.svg',
   './icons/icon-192.svg',
-  './icons/icon-512.svg'
+  './icons/icon-512.svg',
+  './icons/masterball.svg',
+  './icons/nav-album.svg',
+  './icons/nav-scanner.svg',
+  './icons/nav-settings.svg',
+  './icons/pokeball.svg',
+  './icons/star-fav.svg',
+  './icons/stat-euro.svg',
+  './icons/stat-hp.svg',
+  './icons/type-agua.svg',
+  './icons/type-dragon.svg',
+  './icons/type-fuego.svg',
+  './icons/type-incoloro.svg',
+  './icons/type-lucha.svg',
+  './icons/type-metalico.svg',
+  './icons/type-oscuro.svg',
+  './icons/type-planta.svg',
+  './icons/type-psiquico.svg',
+  './icons/type-rayo.svg',
+  './icons/ultraball.svg'
 ];
 
 self.addEventListener('install', (event) => {

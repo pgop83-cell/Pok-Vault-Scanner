@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1c2541" />
-  <title>PokéVault Scanner v1.3.0</title>
+  <title>PokéVault Scanner v1.4.0</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
@@ -13,11 +13,14 @@
 <body>
   <header>
     <div class="brand">
-      <div class="pokeball-dot" aria-hidden="true"></div>
+      <img src="./icons/icon-192.svg" class="pk-ico pk-ico-lg" alt="PokéVault" />
       <h1>PokéVault</h1>
-      <span class="version-badge" id="appVersionBadge">v1.3.0</span>
+      <span class="version-badge" id="appVersionBadge">v1.4.0</span>
     </div>
-    <div class="vault-status" id="persistStatus">🔒 Bóveda Protegida</div>
+    <div class="vault-status" id="persistStatus">
+      <img src="./icons/masterball.svg" class="pk-ico" alt="" />
+      <span>Bóveda Protegida</span>
+    </div>
   </header>
 
   <div class="update-banner" id="updateBanner">🔄 Buscando y aplicando la última versión...</div>
@@ -27,7 +30,10 @@
     <!-- PESTAÑA 1: ESCÁNER -->
     <section id="tab-scanner" class="tab-panel active">
       <div class="card-box">
-        <div class="section-title">📸 Escáner de Cartas</div>
+        <div class="section-title">
+          <img src="./icons/nav-scanner.svg" class="pk-ico" alt="" />
+          <span>Escáner de Cartas</span>
+        </div>
         <p class="helper-text">Coloca tu carta dentro del marco amarillo y hazle una foto o súbela desde tu galería.</p>
 
         <div class="camera-wrapper">
@@ -38,19 +44,31 @@
         </div>
 
         <div class="btn-row">
-          <button type="button" class="btn-primary" id="btnCapture">📸 ¡Hacer Foto!</button>
-          <label class="btn-secondary btn-label" for="fileInput">🖼️ Galería</label>
+          <button type="button" class="btn-primary" id="btnCapture">
+            <img src="./icons/pokeball.svg" class="pk-ico" alt="" />
+            <span>¡Hacer Foto!</span>
+          </button>
+          <label class="btn-secondary btn-label" for="fileInput">
+            <img src="./icons/nav-album.svg" class="pk-ico" alt="" />
+            <span>Galería</span>
+          </label>
           <input type="file" id="fileInput" accept="image/*" capture="environment" hidden />
         </div>
         <div class="btn-row" id="retakeRow" style="display:none;">
           <button type="button" class="btn-secondary" id="btnRetake">🔄 Repetir Foto</button>
-          <button type="button" class="btn-magic" id="btnAutoAnalyze">✨ Leer con IA</button>
+          <button type="button" class="btn-magic" id="btnAutoAnalyze">
+            <img src="./icons/badge-brillante.svg" class="pk-ico" alt="" />
+            <span>Leer con IA</span>
+          </button>
         </div>
       </div>
 
       <!-- BÚSQUEDA EN POKÉMON TCG API -->
       <div class="card-box">
-        <div class="section-title">🔎 Buscar Carta, PS y Precio (€)</div>
+        <div class="section-title">
+          <img src="./icons/greatball.svg" class="pk-ico" alt="" />
+          <span>Buscar Carta, PS y Precio (€)</span>
+        </div>
         <p class="helper-text">Escribe el nombre del Pokémon o carta para rellenar automáticamente su tipo, PS y precio.</p>
         <div class="search-bar">
           <input type="text" id="tcgSearchInput" placeholder="Ej: Pikachu, Charizard, Eevee..." />
@@ -62,7 +80,10 @@
 
       <!-- FICHA DE LA CARTA PARA GUARDAR -->
       <div class="card-box">
-        <div class="section-title">📝 Ficha de tu Carta</div>
+        <div class="section-title">
+          <img src="./icons/cat-pokemon.svg" class="pk-ico" alt="" />
+          <span>Ficha de tu Carta</span>
+        </div>
         <p class="helper-text">Elige el tipo de carta, tipo de Pokémon, puntos de vida (PS) y valor en euros (€).</p>
 
         <form id="cardForm" class="form-grid">
@@ -74,26 +95,26 @@
           <div class="form-group">
             <label for="cardSupertype">Tipo de Carta</label>
             <select id="cardSupertype">
-              <option value="Pokémon">🐾 Pokémon</option>
-              <option value="Entrenador">🧢 Entrenador</option>
-              <option value="Energía">⚡ Energía</option>
+              <option value="Pokémon">Pokémon</option>
+              <option value="Entrenador">Entrenador</option>
+              <option value="Energía">Energía</option>
             </select>
           </div>
 
           <div class="form-group">
             <label for="cardPokemonType">Tipo de Pokémon</label>
             <select id="cardPokemonType">
-              <option value="Fuego">🔥 Fuego</option>
-              <option value="Agua">💧 Agua</option>
-              <option value="Planta">🌿 Planta</option>
-              <option value="Rayo">⚡ Rayo / Eléctrico</option>
-              <option value="Psíquico">🔮 Psíquico</option>
-              <option value="Lucha">🥊 Lucha</option>
-              <option value="Oscuro">🌑 Oscuro</option>
-              <option value="Metálico">⚙️ Metálico</option>
-              <option value="Dragón">🐉 Dragón</option>
-              <option value="Incoloro">⭐ Incoloro / Normal</option>
-              <option value="Sin tipo">🃏 Sin tipo (Entrenador/Otra)</option>
+              <option value="Fuego">Fuego</option>
+              <option value="Agua">Agua</option>
+              <option value="Planta">Planta</option>
+              <option value="Rayo">Rayo / Eléctrico</option>
+              <option value="Psíquico">Psíquico</option>
+              <option value="Lucha">Lucha</option>
+              <option value="Oscuro">Oscuro</option>
+              <option value="Metálico">Metálico</option>
+              <option value="Dragón">Dragón</option>
+              <option value="Incoloro">Incoloro / Normal</option>
+              <option value="Sin tipo">Sin tipo (Entrenador/Otra)</option>
             </select>
           </div>
 
@@ -105,13 +126,13 @@
           <div class="form-group">
             <label for="cardRarity">Rareza</label>
             <select id="cardRarity">
-              <option value="Común">⚪ Común</option>
-              <option value="Infrecuente">🟢 Infrecuente</option>
-              <option value="Rara">🔵 Rara</option>
-              <option value="Rara Holo">✨ Rara Holo (Brillante)</option>
-              <option value="Ultra Rara (ex / V / GX)">⚡ Ultra Rara (ex / V / GX)</option>
-              <option value="Ilustración Especial (SIR / Alt Art)">🎨 Ilustración Especial</option>
-              <option value="Hiper Rara / Secreta">👑 Hiper Rara / Dorada</option>
+              <option value="Común">Común</option>
+              <option value="Infrecuente">Infrecuente</option>
+              <option value="Rara">Rara</option>
+              <option value="Rara Holo">Rara Holo (Brillante)</option>
+              <option value="Ultra Rara (ex / V / GX)">Ultra Rara (ex / V / GX)</option>
+              <option value="Ilustración Especial (SIR / Alt Art)">Ilustración Especial</option>
+              <option value="Hiper Rara / Secreta">Hiper Rara / Dorada</option>
             </select>
           </div>
 
@@ -128,10 +149,10 @@
           <div class="form-group">
             <label for="cardCondition">Estado</label>
             <select id="cardCondition">
-              <option value="Como nueva (NM)">🌟 Como nueva (NM)</option>
-              <option value="Muy buena (EX)">👍 Muy buena (EX)</option>
-              <option value="Jugada (GD)">👌 Jugada (GD)</option>
-              <option value="Gastada (PL)">🩹 Gastada (PL)</option>
+              <option value="Como nueva (NM)">Como nueva (NM)</option>
+              <option value="Muy buena (EX)">Muy buena (EX)</option>
+              <option value="Jugada (GD)">Jugada (GD)</option>
+              <option value="Gastada (PL)">Gastada (PL)</option>
             </select>
           </div>
 
@@ -161,24 +182,30 @@
           </div>
 
           <div class="form-group full" style="margin-top:6px;">
-            <button type="submit" class="btn-success">⭐ ¡Guardar en Mi Álbum!</button>
+            <button type="submit" class="btn-success">
+              <img src="./icons/pokeball.svg" class="pk-ico" alt="" />
+              <span>¡Guardar en Mi Álbum!</span>
+            </button>
           </div>
         </form>
       </div>
     </section>
 
-    <!-- PESTAÑA 2: ÁLBUM LOCAL + AGRUPACIÓN + ORDENACIÓN -->
+    <!-- PESTAÑA 2: ÁLBUM LOCAL + AGRUPACIÓN + BOTONES DE ORDENACIÓN -->
     <section id="tab-album" class="tab-panel">
       <div class="stats-bar">
         <div class="stat-card">
+          <img src="./icons/pokeball.svg" class="pk-ico" alt="" />
           <div class="val" id="statTotalCards">0</div>
           <div class="lbl">Cartas</div>
         </div>
         <div class="stat-card">
+          <img src="./icons/star-fav.svg" class="pk-ico" alt="" />
           <div class="val" id="statFavCards">0</div>
-          <div class="lbl">Favoritas ⭐</div>
+          <div class="lbl">Favoritas</div>
         </div>
         <div class="stat-card">
+          <img src="./icons/stat-euro.svg" class="pk-ico" alt="" />
           <div class="val" id="statTotalValue">0,00 €</div>
           <div class="lbl">Valor Total</div>
         </div>
@@ -186,34 +213,46 @@
 
       <!-- INSIGNIAS DE ENTRENADOR -->
       <div class="card-box">
-        <div class="section-title">🏆 Mis Insignias de Entrenador</div>
+        <div class="section-title">
+          <img src="./icons/badge-corona.svg" class="pk-ico" alt="" />
+          <span>Mis Insignias de Entrenador</span>
+        </div>
         <div class="badges-grid" id="badgesGrid">
           <div class="badge-item" id="badge-first">
-            <span class="badge-icon">🥚</span>
+            <img src="./icons/badge-huevo.svg" class="pk-ico pk-ico-lg" alt="Primera Carta" />
             <span class="badge-name">Primera Carta</span>
           </div>
           <div class="badge-item" id="badge-five">
-            <span class="badge-icon">🎒</span>
+            <img src="./icons/badge-mochila.svg" class="pk-ico pk-ico-lg" alt="5 Cartas" />
             <span class="badge-name">5 Cartas</span>
           </div>
           <div class="badge-item" id="badge-holo">
-            <span class="badge-icon">✨</span>
+            <img src="./icons/badge-brillante.svg" class="pk-ico pk-ico-lg" alt="Carta Brillante" />
             <span class="badge-name">Carta Brillante</span>
           </div>
           <div class="badge-item" id="badge-ten">
-            <span class="badge-icon">👑</span>
+            <img src="./icons/badge-corona.svg" class="pk-ico pk-ico-lg" alt="10 Cartas" />
             <span class="badge-name">10 Cartas</span>
           </div>
         </div>
       </div>
 
-      <!-- PANEL DE AGRUPACIÓN, FILTRO Y ORDENACIÓN -->
+      <!-- PANEL DE AGRUPACIÓN Y BOTONES DE ORDENACIÓN -->
       <div class="card-box">
         <span class="control-label">1. Agrupar Álbum por:</span>
         <div class="group-mode-grid">
-          <button type="button" class="mode-btn active" data-group="none">📚 Todas juntas</button>
-          <button type="button" class="mode-btn" data-group="pokemonType">🔥 Tipo Pokémon</button>
-          <button type="button" class="mode-btn" data-group="supertype">🃏 Tipo Carta</button>
+          <button type="button" class="tactile-btn pressed" data-group="none">
+            <img src="./icons/pokeball.svg" class="pk-ico" alt="" />
+            <span>Todas juntas</span>
+          </button>
+          <button type="button" class="tactile-btn" data-group="pokemonType">
+            <img src="./icons/type-fuego.svg" class="pk-ico" alt="" />
+            <span>Tipo Pokémon</span>
+          </button>
+          <button type="button" class="tactile-btn" data-group="supertype">
+            <img src="./icons/cat-entrenador.svg" class="pk-ico" alt="" />
+            <span>Tipo Carta</span>
+          </button>
         </div>
 
         <div id="groupSelectorBox" style="display:none;">
@@ -222,20 +261,38 @@
         </div>
 
         <span class="control-label" id="sortLabel">2. Ordenar cartas por:</span>
-        <select id="albumSort">
-          <option value="hp-desc">❤️ Más Puntos de Vida (PS: mayor a menor)</option>
-          <option value="hp-asc">💔 Menos Puntos de Vida (PS: menor a mayor)</option>
-          <option value="price-desc">💰 Mayor Precio (€: más caras primero)</option>
-          <option value="price-asc">🪙 Menor Precio (€: más baratas primero)</option>
-          <option value="recent">🕒 Más recientes primero</option>
-        </select>
+        <div class="sort-btn-grid" id="sortBtnGrid">
+          <button type="button" class="tactile-btn pressed" data-sort="hp-desc">
+            <img src="./icons/stat-hp.svg" class="pk-ico" alt="" />
+            <span>Más Vida (PS ↑)</span>
+          </button>
+          <button type="button" class="tactile-btn" data-sort="hp-asc">
+            <img src="./icons/stat-hp.svg" class="pk-ico" alt="" />
+            <span>Menos Vida (PS ↓)</span>
+          </button>
+          <button type="button" class="tactile-btn" data-sort="price-desc">
+            <img src="./icons/stat-euro.svg" class="pk-ico" alt="" />
+            <span>Más Caras (€ ↑)</span>
+          </button>
+          <button type="button" class="tactile-btn" data-sort="price-asc">
+            <img src="./icons/stat-euro.svg" class="pk-ico" alt="" />
+            <span>Más Baratas (€ ↓)</span>
+          </button>
+          <button type="button" class="tactile-btn wide" data-sort="recent">
+            <img src="./icons/ultraball.svg" class="pk-ico" alt="" />
+            <span>Más recientes primero</span>
+          </button>
+        </div>
 
         <div style="margin-top:12px;">
           <input type="text" id="albumFilter" placeholder="Buscar por nombre o colección..." />
         </div>
         <div class="filter-pills">
           <button type="button" class="pill-btn active" data-filter="all">Todas</button>
-          <button type="button" class="pill-btn" data-filter="fav">⭐ Mis Favoritas</button>
+          <button type="button" class="pill-btn" data-filter="fav">
+            <img src="./icons/star-fav.svg" class="pk-ico" alt="" />
+            <span>Mis Favoritas</span>
+          </button>
         </div>
       </div>
 
@@ -247,6 +304,17 @@
 
     <!-- PESTAÑA 3: AJUSTES Y ZONA ADULTOS -->
     <section id="tab-settings" class="tab-panel">
+      <div class="card-box">
+        <div class="section-title">
+          <img src="./icons/masterball.svg" class="pk-ico" alt="" />
+          <span>Iconos Personalizados Pokémon incluidos</span>
+        </div>
+        <p class="helper-text">
+          Todos estos iconos están creados a medida dentro de la carpeta <code>/icons</code> de la app:
+        </p>
+        <div class="custom-icons-showcase" id="iconsShowcase"></div>
+      </div>
+
       <div class="card-box">
         <div class="section-title">🔄 Actualizaciones y Caché</div>
         <p class="helper-text">
@@ -299,20 +367,23 @@
       </div>
 
       <div class="card-box" style="text-align:center; font-size:0.84rem; color:var(--muted); font-weight:700;">
-        PokéVault Scanner · Edición Entrenador · <strong style="color:var(--yellow);">v1.3.0</strong>
+        PokéVault Scanner · Edición Entrenador · <strong style="color:var(--yellow);">v1.4.0</strong>
       </div>
     </section>
   </main>
 
   <nav class="bottom-nav">
     <button type="button" class="nav-btn active" data-tab="tab-scanner">
-      <span class="ico">📸</span><span>Escáner</span>
+      <img src="./icons/nav-scanner.svg" class="pk-ico" alt="" />
+      <span>Escáner</span>
     </button>
     <button type="button" class="nav-btn" data-tab="tab-album">
-      <span class="ico">🗂️</span><span>Mi Álbum</span>
+      <img src="./icons/nav-album.svg" class="pk-ico" alt="" />
+      <span>Mi Álbum</span>
     </button>
     <button type="button" class="nav-btn" data-tab="tab-settings">
-      <span class="ico">⚙️</span><span>Ajustes</span>
+      <img src="./icons/nav-settings.svg" class="pk-ico" alt="" />
+      <span>Ajustes</span>
     </button>
   </nav>
 
@@ -345,25 +416,25 @@
         <div class="form-group">
           <label for="editCardSupertype">Tipo de Carta</label>
           <select id="editCardSupertype">
-            <option value="Pokémon">🐾 Pokémon</option>
-            <option value="Entrenador">🧢 Entrenador</option>
-            <option value="Energía">⚡ Energía</option>
+            <option value="Pokémon">Pokémon</option>
+            <option value="Entrenador">Entrenador</option>
+            <option value="Energía">Energía</option>
           </select>
         </div>
         <div class="form-group">
           <label for="editCardPokemonType">Tipo de Pokémon</label>
           <select id="editCardPokemonType">
-            <option value="Fuego">🔥 Fuego</option>
-            <option value="Agua">💧 Agua</option>
-            <option value="Planta">🌿 Planta</option>
-            <option value="Rayo">⚡ Rayo / Eléctrico</option>
-            <option value="Psíquico">🔮 Psíquico</option>
-            <option value="Lucha">🥊 Lucha</option>
-            <option value="Oscuro">🌑 Oscuro</option>
-            <option value="Metálico">⚙️ Metálico</option>
-            <option value="Dragón">🐉 Dragón</option>
-            <option value="Incoloro">⭐ Incoloro / Normal</option>
-            <option value="Sin tipo">🃏 Sin tipo</option>
+            <option value="Fuego">Fuego</option>
+            <option value="Agua">Agua</option>
+            <option value="Planta">Planta</option>
+            <option value="Rayo">Rayo / Eléctrico</option>
+            <option value="Psíquico">Psíquico</option>
+            <option value="Lucha">Lucha</option>
+            <option value="Oscuro">Oscuro</option>
+            <option value="Metálico">Metálico</option>
+            <option value="Dragón">Dragón</option>
+            <option value="Incoloro">Incoloro / Normal</option>
+            <option value="Sin tipo">Sin tipo</option>
           </select>
         </div>
         <div class="form-group">

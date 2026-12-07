@@ -1,10 +1,8 @@
-# PokéVault Scanner (`v1.3.0` — Agrupación por Tipos y Ordenación por PS o Precio)
+# PokéVault Scanner (`v1.4.0` — Botones Pulsadores de Ordenación + Pack Completo de Iconos Pokémon)
 
-Aplicación Web Progresiva (PWA) para jóvenes entrenadores: escanea cartas Pokémon con la cámara del dispositivo, consulta su valoración en **Euros (€)**, agrupa tu colección y ordénala por **Puntos de Vida (PS)** o **Precio**.
+Aplicación Web Progresiva (PWA) para jóvenes entrenadores: escanea cartas Pokémon con la cámara del dispositivo, consulta su valoración en **Euros (€)**, agrupa tu colección y ordénala con botones táctiles por **Puntos de Vida (PS)** o **Precio**.
 
-## Novedades en `v1.3.0`
-- **Agrupación en el Álbum:** Permite ver todas las cartas juntas o agruparlas por **Tipo de Pokémon** (`Fuego`, `Agua`, `Planta`, `Rayo`, `Psíquico`, `Lucha`, `Oscuro`, `Metálico`, `Dragón`, `Incoloro`) o por **Tipo de Carta** (`Pokémon`, `Entrenador`, `Energía`).
-- **Selección Múltiple de Grupos:** Permite activar uno o varios grupos simultáneamente con totales de cartas y valor en € por cada sección.
-- **Ordenación por PS o Precio:** Ordena de mayor a menor o de menor a mayor por **Puntos de Vida (PS)**, **Precio (€)** o fecha.
-- **Edición Rápida de Cartas:** Permite actualizar PS, tipo o precio de cartas ya guardadas sin borrarlas.
-- **Autoactualización y Limpieza de Caché:** Comprueba `./VERSION` al abrirse y actualiza la app manteniendo intacto el álbum local en `IndexedDB`.
+## Novedades en `v1.4.0`
+- **Botones Pulsadores de Ordenación (`pressed`):** Sustituye el desplegable de ordenación por 5 botones grandes tipo consola (**Más Vida PS ↑**, **Menos Vida PS ↓**, **Más Caras € ↑**, **Más Baratas € ↓** y **Más recientes**) en los que el botón activo se queda hundido y resaltado en amarillo mientras los demás permanecen elevados.
+- **26 Iconos Personalizados Temática Pokémon en `/icons`:** Incluye `pokeball.svg`, `greatball.svg`, `ultraball.svg`, `masterball.svg`, los 10 iconos de energía elemental (`type-fuego.svg`, `type-agua.svg`, `type-planta.svg`, `type-rayo.svg`, `type-psiquico.svg`, `type-lucha.svg`, `type-oscuro.svg`, `type-metalico.svg`, `type-dragon.svg`, `type-incoloro.svg`), categorías (`cat-pokemon.svg`, `cat-entrenador.svg`, `cat-energia.svg`), navegación, estadísticas (`stat-hp.svg`, `stat-euro.svg`, `star-fav.svg`) y medallas (`badge-huevo.svg`, `badge-mochila.svg`, `badge-brillante.svg`, `badge-corona.svg`).
+- **Autoactualización y Limpieza de Caché:** Comprueba `./VERSION` al abrirse, precachea todos los iconos nuevos y mantiene intacto el álbum local en `IndexedDB`.

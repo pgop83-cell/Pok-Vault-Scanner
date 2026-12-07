@@ -1,8 +1,8 @@
 {
   "name": "PokéVault Scanner",
   "short_name": "PokéVault",
-  "version": "1.3.0",
-  "description": "Escáner de cartas Pokémon para jóvenes entrenadores con valoración en Euros (€), agrupación por tipo, ordenación por PS o precio y álbum digital protegido.",
+  "version": "1.4.0",
+  "description": "Escáner de cartas Pokémon para jóvenes entrenadores con iconos personalizados Pokémon, agrupación por tipo, botones de ordenación por PS o precio y álbum digital protegido.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

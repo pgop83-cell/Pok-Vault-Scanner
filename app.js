@@ -1,28 +1,55 @@
-const APP_VERSION = 'v1.3.0';
+const APP_VERSION = 'v1.4.0';
 const DB_NAME = 'PokeVaultDeviceDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'cards';
 const USD_TO_EUR = 0.92;
 
-const POKEMON_TYPE_ICONS = {
-  'Fuego': '🔥',
-  'Agua': '💧',
-  'Planta': '🌿',
-  'Rayo': '⚡',
-  'Psíquico': '🔮',
-  'Lucha': '🥊',
-  'Oscuro': '🌑',
-  'Metálico': '⚙️',
-  'Dragón': '🐉',
-  'Incoloro': '⭐',
-  'Sin tipo': '🃏'
+const POKEMON_TYPE_ICON_FILES = {
+  'Fuego': './icons/type-fuego.svg',
+  'Agua': './icons/type-agua.svg',
+  'Planta': './icons/type-planta.svg',
+  'Rayo': './icons/type-rayo.svg',
+  'Psíquico': './icons/type-psiquico.svg',
+  'Lucha': './icons/type-lucha.svg',
+  'Oscuro': './icons/type-oscuro.svg',
+  'Metálico': './icons/type-metalico.svg',
+  'Dragón': './icons/type-dragon.svg',
+  'Incoloro': './icons/type-incoloro.svg',
+  'Sin tipo': './icons/pokeball.svg'
 };
 
-const SUPERTYPE_ICONS = {
-  'Pokémon': '🐾',
-  'Entrenador': '🧢',
-  'Energía': '⚡'
+const SUPERTYPE_ICON_FILES = {
+  'Pokémon': './icons/cat-pokemon.svg',
+  'Entrenador': './icons/cat-entrenador.svg',
+  'Energía': './icons/cat-energia.svg'
 };
+
+const ALL_CUSTOM_ICONS = [
+  { file: 'pokeball.svg', label: 'Poké Ball' },
+  { file: 'greatball.svg', label: 'Super Ball' },
+  { file: 'ultraball.svg', label: 'Ultra Ball' },
+  { file: 'masterball.svg', label: 'Master Ball' },
+  { file: 'type-fuego.svg', label: 'Fuego' },
+  { file: 'type-agua.svg', label: 'Agua' },
+  { file: 'type-planta.svg', label: 'Planta' },
+  { file: 'type-rayo.svg', label: 'Rayo' },
+  { file: 'type-psiquico.svg', label: 'Psíquico' },
+  { file: 'type-lucha.svg', label: 'Lucha' },
+  { file: 'type-oscuro.svg', label: 'Oscuro' },
+  { file: 'type-metalico.svg', label: 'Metálico' },
+  { file: 'type-dragon.svg', label: 'Dragón' },
+  { file: 'type-incoloro.svg', label: 'Incoloro' },
+  { file: 'cat-pokemon.svg', label: 'Pokémon' },
+  { file: 'cat-entrenador.svg', label: 'Entrenador' },
+  { file: 'cat-energia.svg', label: 'Energía' },
+  { file: 'stat-hp.svg', label: 'Vida PS' },
+  { file: 'stat-euro.svg', label: 'Euros' },
+  { file: 'star-fav.svg', label: 'Favorita' },
+  { file: 'badge-huevo.svg', label: 'Huevo' },
+  { file: 'badge-mochila.svg', label: 'Mochila' },
+  { file: 'badge-brillante.svg', label: 'Brillante' },
+  { file: 'badge-corona.svg', label: 'Corona' }
+];
 
 const API_TYPE_MAP = {
   Fire: 'Fuego',
@@ -50,7 +77,8 @@ let currentImageDataUrl = '';
 let pendingDeleteTarget = null;
 let activeAlbumPill = 'all'; // 'all' | 'fav'
 let activeGroupMode = 'none'; // 'none' | 'pokemonType' | 'supertype'
-let selectedGroupKeys = new Set(); // Vacío = mostrar todos los grupos disponibles
+let activeSortMode = 'hp-desc'; // 'hp-desc' | 'hp-asc' | 'price-desc' | 'price-asc' | 'recent'
+let selectedGroupKeys = new Set();
 let swRegistration = null;
 
 function showUpdateBanner(msg) {
@@ -143,7 +171,7 @@ async function requestPersistentStorage() {
   const statusEl = document.getElementById('persistStatus');
   if (navigator.storage && navigator.storage.persist) {
     const granted = await navigator.storage.persist();
-    statusEl.textContent = granted ? '🔒 Bóveda Blindada' : '🛡️ Álbum Local';
+    statusEl.querySelector('span').textContent = granted ? 'Bóveda Blindada' : 'Álbum Local';
   }
 }
 
@@ -300,7 +328,7 @@ function showCapturedImage(dataUrl) {
   retakeRow.style.display = 'grid';
 }
 
-// Búsqueda Pokémon TCG API (rellena Tipo Carta, Tipo Pokémon, PS y Precios EUR)
+// Búsqueda Pokémon TCG API
 async function searchPokemonTCG() {
   const query = document.getElementById('tcgSearchInput').value.trim();
   const status = document.getElementById('tcgStatus');
@@ -349,7 +377,7 @@ async function searchPokemonTCG() {
       el.innerHTML = `
         <img src="${c.images.small}" alt="${c.name}" loading="lazy" />
         <div class="name">${c.name}</div>
-        <div style="font-size:0.7rem;color:var(--muted)">${hpVal ? `❤️ ${hpVal} PS · ` : ''}${c.set.name}</div>
+        <div style="font-size:0.7rem;color:var(--muted)">${hpVal ? `${hpVal} PS · ` : ''}${c.set.name}</div>
         <div class="price">${eurMarket > 0 ? eurMarket.toFixed(2) + ' €' : 'Sin precio'}</div>
       `;
       el.addEventListener('click', () => {
@@ -375,7 +403,7 @@ async function searchPokemonTCG() {
   }
 }
 
-// Gemini Vision (también detecta supertype, pokemonType y hp)
+// Gemini Vision
 async function analyzeWithGemini() {
   const apiKey = localStorage.getItem('pokevault_gemini_key');
   if (!apiKey) {
@@ -388,7 +416,6 @@ async function analyzeWithGemini() {
   }
 
   const btn = document.getElementById('btnAutoAnalyze');
-  btn.textContent = '⏳ Leyendo carta...';
   btn.disabled = true;
 
   try {
@@ -430,7 +457,6 @@ async function analyzeWithGemini() {
   } catch (err) {
     alert('No se pudo leer la carta automáticamente.');
   } finally {
-    btn.textContent = '✨ Leer con IA';
     btn.disabled = false;
   }
 }
@@ -447,7 +473,6 @@ function updateTrainerBadges(cards, totalQty) {
   document.getElementById('badge-ten').classList.toggle('unlocked', totalQty >= 10);
 }
 
-// Ordenación de tarjetas
 function sortCardsList(list, sortMode) {
   const arr = [...list];
   switch (sortMode) {
@@ -466,23 +491,21 @@ function sortCardsList(list, sortMode) {
 }
 
 function getCardGroupKey(card, mode) {
-  if (mode === 'pokemonType') {
-    return card.pokemonType || 'Sin tipo';
-  }
-  if (mode === 'supertype') {
-    return card.supertype || 'Pokémon';
-  }
+  if (mode === 'pokemonType') return card.pokemonType || 'Sin tipo';
+  if (mode === 'supertype') return card.supertype || 'Pokémon';
   return 'Todas';
 }
 
-function formatGroupTitle(key, mode) {
+function formatGroupHeaderHtml(key, mode) {
   if (mode === 'pokemonType') {
-    return `${POKEMON_TYPE_ICONS[key] || '✨'} Tipo ${key}`;
+    const iconUrl = POKEMON_TYPE_ICON_FILES[key] || './icons/pokeball.svg';
+    return `<img src="${iconUrl}" class="pk-ico" alt="" /><span>Tipo ${key}</span>`;
   }
   if (mode === 'supertype') {
-    return `${SUPERTYPE_ICONS[key] || '🃏'} Cartas de ${key}`;
+    const iconUrl = SUPERTYPE_ICON_FILES[key] || './icons/cat-pokemon.svg';
+    return `<img src="${iconUrl}" class="pk-ico" alt="" /><span>Cartas de ${key}</span>`;
   }
-  return '📚 Todas mis Cartas';
+  return `<img src="./icons/pokeball.svg" class="pk-ico" alt="" /><span>Todas mis Cartas</span>`;
 }
 
 function createCardElement(card) {
@@ -494,18 +517,18 @@ function createCardElement(card) {
   const sType = card.supertype || 'Pokémon';
 
   item.innerHTML = `
-    ${hpNum > 0 ? `<div class="hp-badge">❤️ ${hpNum} PS</div>` : ''}
+    ${hpNum > 0 ? `<div class="hp-badge"><img src="./icons/stat-hp.svg" style="width:14px;height:14px;" alt="" /> ${hpNum} PS</div>` : ''}
     <button type="button" class="fav-star-btn" title="Marcar como favorita">
-      ${card.favorite ? '⭐' : '☆'}
+      <img src="./icons/star-fav.svg" style="width:20px;height:20px;opacity:${card.favorite ? '1' : '0.32'};filter:${card.favorite ? 'none' : 'grayscale(1)'};" alt="Favorita" />
     </button>
-    <img src="${imgSrc}" alt="${card.name}" loading="lazy" />
+    <img src="${imgSrc}" class="card-photo" alt="${card.name}" loading="lazy" />
     <div class="album-info">
       <div>
         <div class="album-title">${card.name} ${card.qty > 1 ? `(x${card.qty})` : ''}</div>
         <div class="album-meta">${card.set || 'Colección propia'} · ${card.number || '-'}</div>
         <div class="album-tags">
-          <span class="mini-tag">${SUPERTYPE_ICONS[sType] || '🃏'} ${sType}</span>
-          ${pType !== 'Sin tipo' ? `<span class="mini-tag">${POKEMON_TYPE_ICONS[pType] || ''} ${pType}</span>` : ''}
+          <span class="mini-tag"><img src="${SUPERTYPE_ICON_FILES[sType] || './icons/cat-pokemon.svg'}" alt="" />${sType}</span>
+          ${pType !== 'Sin tipo' ? `<span class="mini-tag"><img src="${POKEMON_TYPE_ICON_FILES[pType] || './icons/pokeball.svg'}" alt="" />${pType}</span>` : ''}
         </div>
       </div>
       <div>
@@ -525,10 +548,7 @@ function createCardElement(card) {
     await renderAlbum();
   });
 
-  item.querySelector('.btn-edit-mini').addEventListener('click', () => {
-    openEditModal(card);
-  });
-
+  item.querySelector('.btn-edit-mini').addEventListener('click', () => openEditModal(card));
   item.querySelector('.btn-del-mini').addEventListener('click', () => {
     openDeleteModal({ type: 'single', id: card.id, name: card.name });
   });
@@ -536,11 +556,9 @@ function createCardElement(card) {
   return item;
 }
 
-// Renderizado principal del Álbum con Agrupación y Ordenación
 async function renderAlbum() {
   const allCards = await getAllCards();
   const filterText = document.getElementById('albumFilter').value.trim().toLowerCase();
-  const sortMode = document.getElementById('albumSort').value;
   const container = document.getElementById('albumContainer');
   const emptyMsg = document.getElementById('emptyAlbumMsg');
   const groupBox = document.getElementById('groupSelectorBox');
@@ -567,7 +585,6 @@ async function renderAlbum() {
 
   updateTrainerBadges(allCards, totalQty);
 
-  // Filtro base (favoritas y texto)
   const baseFiltered = allCards.filter((c) => {
     if (activeAlbumPill === 'fav' && !c.favorite) return false;
     return (
@@ -585,7 +602,7 @@ async function renderAlbum() {
     groupBox.style.display = 'none';
     sortLabel.textContent = '2. Ordenar cartas por:';
 
-    const sorted = sortCardsList(baseFiltered, sortMode);
+    const sorted = sortCardsList(baseFiltered, activeSortMode);
     emptyMsg.style.display = sorted.length ? 'none' : 'block';
 
     if (sorted.length) {
@@ -597,7 +614,6 @@ async function renderAlbum() {
     return;
   }
 
-  // Modo agrupado ('pokemonType' o 'supertype')
   groupBox.style.display = 'block';
   sortLabel.textContent = '3. Ordenar dentro de cada grupo por:';
 
@@ -608,11 +624,9 @@ async function renderAlbum() {
     groupsMap.get(key).push(c);
   });
 
-  // Renderizar fichas seleccionables de grupos disponibles
   chipPool.innerHTML = '';
   const allKeys = Array.from(groupsMap.keys());
 
-  // Limpiar selecciones que ya no existan en los resultados actuales
   selectedGroupKeys.forEach((k) => {
     if (!groupsMap.has(k)) selectedGroupKeys.delete(k);
   });
@@ -634,10 +648,10 @@ async function renderAlbum() {
       chip.type = 'button';
       const isSelected = selectedGroupKeys.has(key);
       chip.className = `group-chip ${isSelected ? 'selected' : ''}`;
-      const icon = activeGroupMode === 'pokemonType'
-        ? (POKEMON_TYPE_ICONS[key] || '✨')
-        : (SUPERTYPE_ICONS[key] || '🃏');
-      chip.textContent = `${isSelected ? '✓ ' : ''}${icon} ${key} (${count})`;
+      const iconUrl = activeGroupMode === 'pokemonType'
+        ? (POKEMON_TYPE_ICON_FILES[key] || './icons/pokeball.svg')
+        : (SUPERTYPE_ICON_FILES[key] || './icons/cat-pokemon.svg');
+      chip.innerHTML = `<img src="${iconUrl}" style="width:16px;height:16px;" alt="" /><span>${isSelected ? '✓ ' : ''}${key} (${count})</span>`;
       chip.addEventListener('click', () => {
         if (selectedGroupKeys.has(key)) {
           selectedGroupKeys.delete(key);
@@ -657,7 +671,7 @@ async function renderAlbum() {
   emptyMsg.style.display = visibleKeys.length ? 'none' : 'block';
 
   visibleKeys.forEach((key) => {
-    const groupCards = sortCardsList(groupsMap.get(key), sortMode);
+    const groupCards = sortCardsList(groupsMap.get(key), activeSortMode);
     const groupQty = groupCards.reduce((acc, c) => acc + (Number(c.qty) || 1), 0);
     const groupEur = groupCards.reduce((acc, c) => acc + (Number(c.priceMarket) || 0) * (Number(c.qty) || 1), 0);
 
@@ -667,7 +681,7 @@ async function renderAlbum() {
     const header = document.createElement('div');
     header.className = 'album-group-header';
     header.innerHTML = `
-      <div class="album-group-title">${formatGroupTitle(key, activeGroupMode)}</div>
+      <div class="album-group-title">${formatGroupHeaderHtml(key, activeGroupMode)}</div>
       <div class="album-group-stats">${groupQty} ${groupQty === 1 ? 'carta' : 'cartas'} · ${groupEur.toFixed(2)} €</div>
     `;
 
@@ -681,7 +695,6 @@ async function renderAlbum() {
   });
 }
 
-// Modal de edición rápida (sin borrar carta)
 function openEditModal(card) {
   document.getElementById('editCardId').value = card.id;
   document.getElementById('editCardName').value = card.name;
@@ -696,7 +709,6 @@ function closeEditModal() {
   document.getElementById('editModal').classList.remove('open');
 }
 
-// Modal de confirmación expresa de borrado
 function openDeleteModal(target) {
   pendingDeleteTarget = target;
   const modal = document.getElementById('deleteModal');
@@ -735,7 +747,6 @@ async function confirmDeleteAction() {
   await renderAlbum();
 }
 
-// Exportar / Importar Backup JSON
 async function exportAlbumJson() {
   const cards = await getAllCards();
   const payload = {
@@ -776,9 +787,21 @@ async function importAlbumJson(file) {
   }
 }
 
-// Inicialización
+function renderCustomIconsShowcase() {
+  const box = document.getElementById('iconsShowcase');
+  if (!box) return;
+  box.innerHTML = '';
+  ALL_CUSTOM_ICONS.forEach((ic) => {
+    const tile = document.createElement('div');
+    tile.className = 'icon-tile';
+    tile.innerHTML = `<img src="./icons/${ic.file}" alt="${ic.label}" loading="lazy" /><span>${ic.label}</span>`;
+    box.appendChild(tile);
+  });
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('appVersionBadge').textContent = APP_VERSION;
+  renderCustomIconsShowcase();
   await initDB();
   await requestPersistentStorage();
   await startCamera();
@@ -822,18 +845,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Cambio de modo de agrupación
-  document.querySelectorAll('.mode-btn').forEach((btn) => {
+  // Botones pulsadores de Agrupación (se queda apretado el seleccionado)
+  document.querySelectorAll('.group-mode-grid .tactile-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.mode-btn').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
+      document.querySelectorAll('.group-mode-grid .tactile-btn').forEach((b) => b.classList.remove('pressed'));
+      btn.classList.add('pressed');
       activeGroupMode = btn.dataset.group;
       selectedGroupKeys.clear();
       renderAlbum();
     });
   });
 
-  document.getElementById('albumSort').addEventListener('change', renderAlbum);
+  // Botones pulsadores de Ordenación (se queda apretado el seleccionado y el resto sin apretar)
+  document.querySelectorAll('#sortBtnGrid .tactile-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#sortBtnGrid .tactile-btn').forEach((b) => b.classList.remove('pressed'));
+      btn.classList.add('pressed');
+      activeSortMode = btn.dataset.sort;
+      renderAlbum();
+    });
+  });
 
   document.querySelectorAll('.pill-btn').forEach((pill) => {
     pill.addEventListener('click', () => {
@@ -901,7 +932,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     showCelebrationToast(`🎉 ¡${card.name} atrapada en tu álbum!`);
   });
 
-  // Guardar edición de carta existente
   document.getElementById('editCardForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = document.getElementById('editCardId').value;
