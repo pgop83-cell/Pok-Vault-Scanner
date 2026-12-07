@@ -1,7 +1,7 @@
 {
   "name": "PokéVault Scanner",
   "short_name": "PokéVault",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "Escáner instantáneo en pantalla completa de cartas Pokémon con OCR multicapa gratuito, búsqueda Pokédex TCG y valoración en euros.",
   "start_url": "./index.html",
   "scope": "./",

@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.5.1';
+const APP_VERSION = 'v1.5.2';
 const DB_NAME = 'PokeVaultDeviceDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'cards';
@@ -760,17 +760,15 @@ function buildCroppedHeaderVariants(dataUrl) {
 }
 
 function isPlausiblePokemonName(str) {
-  if (!str || str.length < 3 || str.length > 28) return false;
+  if (!str || str.length < 3 || str.length > 22) return false;
   const words = str.split(/\s+/).filter(Boolean);
-  if (!words.length || words.length > 3) return false;
-  // Rechazar nombres que terminan en una letra suelta pegada a un token raro (ej. "vax GBilach a")
+  if (!words.length || words.length > 2) return false;
   if (words.length >= 2 && words[words.length - 1].length === 1) return false;
-  // Al menos la palabra principal debe tener >= 4 letras y vocales reales
   const mainWord = words[0];
-  if (mainWord.length < 4) return false;
+  // Los nombres de Pokémon rara vez pasan de 12 caracteres y suelen tener vocales repartidas
+  if (mainWord.length < 3 || mainWord.length > 13) return false;
   const vowels = (mainWord.match(/[aeiouáéíóúü]/gi) || []).length;
   if (vowels < 1) return false;
-  // Evitar mezcla extraña de mayúsculas y minúsculas dentro de una misma palabra (ej. "GBilach")
   const hasWeirdMixedCase = words.some((w) => /^[^aeiouáéíóúüAEIOUÁÉÍÓÚÜ]{2,}[a-z]{3,}/.test(w));
   if (hasWeirdMixedCase) return false;
   return true;
@@ -798,10 +796,10 @@ function parseCardOcrText(rawText) {
     detectedSupertype = 'Energía';
   }
 
-  const noiseWords = /^(b[aá]sico|fase\s*[12]|evoluci[oó]n|evoluciona|stage|basic|vmax|vstar|entrenador|trainer|energ[ií]a|ps|hp|debilidad|resistencia|retirada|ataque|da[ñn]o)$/i;
+  const noiseWords = /^(b[aá]sico|fase\s*[12]|evoluci[oó]n|evoluciona|stage|basic|vmax|vstar|entrenador|trainer|energ[ií]a|ps|hp|debilidad|resistencia|retirada|ataque|da[ñn]o|gigaplacaje|el[eé]ctrico|regla|reglas)$/i;
   let candidateName = '';
 
-  for (const line of lines.slice(0, 10)) {
+  for (const line of lines.slice(0, 6)) {
     let cleaned = line
       .replace(/^(?:VMAX|VSTAR|V|GX|EX|vax|vmax|vstar)\s+/i, '')
       .replace(/(?:PS|HP)\s*\d{2,3}/gi, '')
@@ -819,6 +817,30 @@ function parseCardOcrText(rawText) {
   }
 
   return { candidateName, detectedHp, detectedSupertype };
+}
+
+function openCardInGoogleLens() {
+  const status = document.getElementById('tcgStatus');
+  if (currentImageDataUrl && currentImageDataUrl.startsWith('data:image')) {
+    try {
+      const a = document.createElement('a');
+      a.href = currentImageDataUrl;
+      a.download = `carta-pokevault-${Date.now()}.jpg`;
+      a.click();
+    } catch (_) {}
+  }
+  if (status) {
+    status.textContent = '🔎 Abriendo Google Lens... Si se guarda la foto, selecciónala en Lens.';
+  }
+  const isAndroid = /Android/i.test(navigator.userAgent || '');
+  if (isAndroid) {
+    window.location.href = 'intent://lens.google.com/#Intent;scheme=https;package=com.google.android.googlequicksearchbox;end';
+    setTimeout(() => {
+      window.open('https://lens.google.com/', '_blank', 'noopener,noreferrer');
+    }, 650);
+  } else {
+    window.open('https://lens.google.com/', '_blank', 'noopener,noreferrer');
+  }
 }
 
 // Reconocimiento 100% gratuito en el navegador (OCR multicapa + Pokédex TCG)
@@ -1365,6 +1387,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('tcgSearchInput').focus();
   });
   document.getElementById('btnAutoAnalyze').addEventListener('click', analyzeCardFree);
+  document.getElementById('btnOpenLensSearch').addEventListener('click', openCardInGoogleLens);
 
   document.getElementById('cardForm').addEventListener('submit', async (e) => {
     e.preventDefault();

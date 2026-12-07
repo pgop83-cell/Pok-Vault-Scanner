@@ -1,6 +1,5 @@
-# PokéVault Scanner (`v1.5.1` - Filtro OCR Anti-Ruido + Respaldo Pokédex TCG)
+# PokéVault Scanner (`v1.5.2` - Acceso Directo Google Lens + Mejora Cabecera OCR)
 
-## Novedades en `v1.5.1`
-- **Filtro OCR Anti-Ruido:** Evita que lecturas rotas por reflejos holográficos/brillos (como fragmentos sin sentido) rellenen un nombre falso o bloqueen la búsqueda.
-- **Botón "🧹 Limpiar OCR":** Borra el texto leído en un toque y enfoca el buscador para escribir el nombre rápidamente.
-- **Respaldo Pokédex Dual:** Consulta Pokémon TCG API y, si tarda o no devuelve resultados, recurre automáticamente a TCGdex (`es`/`en`).
+## Novedades en `v1.5.2`
+- **Botón `🔎 Google Lens`:** Guarda la captura actual en el dispositivo y abre Google Lens para identificar la carta al instante cuando haya brillos intensos.
+- **Prioridad en Cabecera OCR:** Centra la lectura de nombre en las primeras líneas de la carta y filtra palabras de ataques o reglas (como `Gigaplacaje Eléctrico`) para no confundirlas con el nombre del Pokémon.
