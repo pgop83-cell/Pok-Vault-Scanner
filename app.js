@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.5.0';
+const APP_VERSION = 'v1.5.1';
 const DB_NAME = 'PokeVaultDeviceDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'cards';
@@ -558,7 +558,76 @@ function applyTcgCardToForm(c, silentToast = false) {
   }
 }
 
-// Búsqueda Pokémon TCG API (100% gratuita, sin API Key)
+async function fetchJsonWithTimeout(url, timeoutMs = 6500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function queryPokemonTcgApi(nameQuery) {
+  const data = await fetchJsonWithTimeout(
+    `https://api.pokemontcg.io/v2/cards?q=name:"${encodeURIComponent(nameQuery)}"&pageSize=12`,
+    6500
+  );
+  return data.data || [];
+}
+
+async function queryTcgdexFallback(nameQuery) {
+  // Respaldo gratuito TCGdex (ES/EN) si Pokémon TCG API tarda o responde vacío
+  const baseName = nameQuery.replace(/\b(VMAX|VSTAR|V|GX|EX|ex)\b/gi, '').trim() || nameQuery;
+  for (const lang of ['es', 'en']) {
+    try {
+      const list = await fetchJsonWithTimeout(
+        `https://api.tcgdex.net/v2/${lang}/cards?name=${encodeURIComponent(baseName)}`,
+        5000
+      );
+      if (Array.isArray(list) && list.length > 0) {
+        const detailed = await Promise.all(
+          list.slice(0, 8).map(async (item) => {
+            try {
+              const full = await fetchJsonWithTimeout(
+                `https://api.tcgdex.net/v2/${lang}/cards/${encodeURIComponent(item.id)}`,
+                4500
+              );
+              const rawType = Array.isArray(full.types) && full.types.length ? full.types[0] : '';
+              const esTypeToEn = {
+                'Fuego': 'Fire', 'Agua': 'Water', 'Planta': 'Grass', 'Rayo': 'Lightning',
+                'Psíquico': 'Psychic', 'Lucha': 'Fighting', 'Oscuro': 'Darkness',
+                'Metálico': 'Metal', 'Dragón': 'Dragon', 'Incoloro': 'Colorless'
+              };
+              return {
+                name: full.name || item.name,
+                supertype: full.category === 'Trainer' || full.category === 'Entrenador' ? 'Trainer' : (full.category === 'Energy' || full.category === 'Energía' ? 'Energy' : 'Pokémon'),
+                types: rawType ? [esTypeToEn[rawType] || rawType] : [],
+                hp: full.hp || '',
+                set: { name: full.set?.name || 'TCGdex', printedTotal: full.set?.cardCount?.official || '' },
+                number: full.localId || '',
+                images: {
+                  small: full.image ? `${full.image}/low.webp` : './icons/icon-192.svg',
+                  large: full.image ? `${full.image}/high.webp` : './icons/icon-512.svg'
+                },
+                tcgplayer: {}
+              };
+            } catch (_) {
+              return null;
+            }
+          })
+        );
+        const valid = detailed.filter(Boolean);
+        if (valid.length) return valid;
+      }
+    } catch (_) {}
+  }
+  return [];
+}
+
+// Búsqueda Pokémon TCG gratuita (Pokémon TCG API + respaldo TCGdex)
 async function searchPokemonTCG(customQuery = null, autoSelectBestHp = null) {
   const inputEl = document.getElementById('tcgSearchInput');
   const query = (customQuery !== null ? customQuery : inputEl.value).trim();
@@ -567,27 +636,31 @@ async function searchPokemonTCG(customQuery = null, autoSelectBestHp = null) {
   if (!query) return [];
 
   if (customQuery !== null) inputEl.value = query;
-  status.textContent = `Buscando "${query}" en la Pokédex gratuita...`;
+  status.textContent = `Buscando "${query}" en la Pokédex...`;
   container.innerHTML = '';
 
   try {
-    const res = await fetch(
-      `https://api.pokemontcg.io/v2/cards?q=name:"${encodeURIComponent(query)}"&pageSize=12`
-    );
-    const data = await res.json();
-    let cards = data.data || [];
+    let cards = await queryPokemonTcgApi(query);
 
     if (!cards.length && query.includes(' ')) {
       const firstWord = query.split(/\s+/)[0];
-      const fallbackRes = await fetch(
-        `https://api.pokemontcg.io/v2/cards?q=name:"${encodeURIComponent(firstWord)}*"&pageSize=12`
-      );
-      const fallbackData = await fallbackRes.json();
-      cards = fallbackData.data || [];
+      if (firstWord.length >= 3) {
+        try {
+          const data = await fetchJsonWithTimeout(
+            `https://api.pokemontcg.io/v2/cards?q=name:"${encodeURIComponent(firstWord)}*"&pageSize=12`,
+            5000
+          );
+          cards = data.data || [];
+        } catch (_) {}
+      }
     }
 
     if (!cards.length) {
-      status.textContent = 'No encontramos ese nombre exacto. Prueba a corregirlo en el buscador.';
+      cards = await queryTcgdexFallback(query);
+    }
+
+    if (!cards.length) {
+      status.textContent = `No encontramos "${query}". Escribe un nombre válido (ej. Charizard, Pikachu) y pulsa Buscar.`;
       return [];
     }
 
@@ -627,7 +700,30 @@ async function searchPokemonTCG(customQuery = null, autoSelectBestHp = null) {
 
     return cards;
   } catch (err) {
-    status.textContent = 'Sin conexión para buscar precios. Puedes escribirlos tú mismo abajo.';
+    // Último intento con TCGdex si la API principal dio error/timeout
+    const fallbackCards = await queryTcgdexFallback(query);
+    if (fallbackCards.length) {
+      status.textContent = `Encontramos ${fallbackCards.length} carta(s) en TCGdex (toca una para rellenar):`;
+      fallbackCards.forEach((c) => {
+        const hpVal = parseInt(c.hp, 10) || 0;
+        const el = document.createElement('div');
+        el.className = 'api-card';
+        el.innerHTML = `
+          <img src="${c.images.small}" alt="${c.name}" loading="lazy" />
+          <div class="name">${c.name}</div>
+          <div style="font-size:0.7rem;color:var(--muted)">${hpVal ? `${hpVal} PS · ` : ''}${c.set.name}</div>
+          <div class="price">Sin precio</div>
+        `;
+        el.addEventListener('click', () => applyTcgCardToForm(c, false));
+        container.appendChild(el);
+      });
+      if (autoSelectBestHp !== null) applyTcgCardToForm(fallbackCards[0], false);
+      return fallbackCards;
+    }
+
+    status.textContent = navigator.onLine
+      ? 'El servidor de cartas tardó en responder. Pulsa Buscar de nuevo o escríbelo.'
+      : 'Sin conexión a internet. Escribe el nombre y el valor en euros tú mismo abajo.';
     return [];
   }
 }
@@ -663,6 +759,23 @@ function buildCroppedHeaderVariants(dataUrl) {
   });
 }
 
+function isPlausiblePokemonName(str) {
+  if (!str || str.length < 3 || str.length > 28) return false;
+  const words = str.split(/\s+/).filter(Boolean);
+  if (!words.length || words.length > 3) return false;
+  // Rechazar nombres que terminan en una letra suelta pegada a un token raro (ej. "vax GBilach a")
+  if (words.length >= 2 && words[words.length - 1].length === 1) return false;
+  // Al menos la palabra principal debe tener >= 4 letras y vocales reales
+  const mainWord = words[0];
+  if (mainWord.length < 4) return false;
+  const vowels = (mainWord.match(/[aeiouáéíóúü]/gi) || []).length;
+  if (vowels < 1) return false;
+  // Evitar mezcla extraña de mayúsculas y minúsculas dentro de una misma palabra (ej. "GBilach")
+  const hasWeirdMixedCase = words.some((w) => /^[^aeiouáéíóúüAEIOUÁÉÍÓÚÜ]{2,}[a-z]{3,}/.test(w));
+  if (hasWeirdMixedCase) return false;
+  return true;
+}
+
 function parseCardOcrText(rawText) {
   const lines = rawText
     .split(/\r?\n/)
@@ -670,9 +783,9 @@ function parseCardOcrText(rawText) {
     .filter((l) => l.length >= 3);
 
   let detectedHp = 0;
-  const hpMatch = rawText.match(/(?:PS|HP)?\s*(\d{2,3})\s*(?:PS|HP)?/i);
+  const hpMatch = rawText.match(/(?:PS|HP)\s*(\d{2,3})|(\d{2,3})\s*(?:PS|HP)/i);
   if (hpMatch) {
-    const val = parseInt(hpMatch[1], 10) || 0;
+    const val = parseInt(hpMatch[1] || hpMatch[2], 10) || 0;
     if (val >= 30 && val <= 400 && val % 10 === 0) {
       detectedHp = val;
     }
@@ -685,22 +798,21 @@ function parseCardOcrText(rawText) {
     detectedSupertype = 'Energía';
   }
 
-  const noiseWords = /^(b[aá]sico|fase\s*[12]|evoluci[oó]n|evoluciona|stage|basic|vmax|vstar|entrenador|trainer|energ[ií]a|ps|hp|debilidad|resistencia|retirada)$/i;
+  const noiseWords = /^(b[aá]sico|fase\s*[12]|evoluci[oó]n|evoluciona|stage|basic|vmax|vstar|entrenador|trainer|energ[ií]a|ps|hp|debilidad|resistencia|retirada|ataque|da[ñn]o)$/i;
   let candidateName = '';
 
   for (const line of lines.slice(0, 10)) {
     let cleaned = line
-      .replace(/^(?:VMAX|VSTAR|V|GX|EX)\s+/i, '')
+      .replace(/^(?:VMAX|VSTAR|V|GX|EX|vax|vmax|vstar)\s+/i, '')
       .replace(/(?:PS|HP)\s*\d{2,3}/gi, '')
       .replace(/\d{2,3}\s*(?:PS|HP)?/gi, '')
       .replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s\-'.]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
-    // Quitar prefijos sueltos de 1-2 letras (ej. "VMAX Coalossal VMAX" -> "Coalossal VMAX")
     cleaned = cleaned.replace(/^[A-Za-z]{1,2}\s+(?=[A-ZÁÉÍÓÚÜÑ])/, '').trim();
 
-    if (cleaned.length >= 3 && !noiseWords.test(cleaned)) {
+    if (cleaned.length >= 3 && !noiseWords.test(cleaned) && isPlausiblePokemonName(cleaned)) {
       candidateName = cleaned;
       break;
     }
@@ -1239,6 +1351,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('btnTcgSearch').addEventListener('click', () => searchPokemonTCG());
+  document.getElementById('tcgSearchInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      searchPokemonTCG();
+    }
+  });
+  document.getElementById('btnClearOcrName').addEventListener('click', () => {
+    document.getElementById('tcgSearchInput').value = '';
+    document.getElementById('cardName').value = '';
+    document.getElementById('tcgResults').innerHTML = '';
+    document.getElementById('tcgStatus').textContent = 'Escribe el nombre del Pokémon y pulsa Buscar.';
+    document.getElementById('tcgSearchInput').focus();
+  });
   document.getElementById('btnAutoAnalyze').addEventListener('click', analyzeCardFree);
 
   document.getElementById('cardForm').addEventListener('submit', async (e) => {

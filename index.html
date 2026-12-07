@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1c2541" />
-  <title>PokéVault Scanner v1.5.0</title>
+  <title>PokéVault Scanner v1.5.1</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
@@ -15,7 +15,7 @@
     <div class="brand">
       <img src="./icons/icon-192.svg" class="pk-ico pk-ico-lg" alt="PokéVault" />
       <h1>PokéVault</h1>
-      <span class="version-badge" id="appVersionBadge">v1.5.0</span>
+      <span class="version-badge" id="appVersionBadge">v1.5.1</span>
     </div>
     <div class="vault-status" id="persistStatus">
       <img src="./icons/masterball.svg" class="pk-ico" alt="" />
@@ -235,7 +235,7 @@
       </div>
 
       <div class="card-box" style="text-align:center; font-size:0.84rem; color:var(--muted); font-weight:700;">
-        PokéVault Scanner · Edición Entrenador · <strong style="color:var(--yellow);">v1.5.0</strong>
+        PokéVault Scanner · Edición Entrenador · <strong style="color:var(--yellow);">v1.5.1</strong>
       </div>
     </section>
   </main>
@@ -268,12 +268,13 @@
         <div class="result-status-box">
           <div id="tcgStatus" class="result-status-text">🔍 Analizando carta...</div>
           <div class="search-bar" style="margin-top:8px;">
-            <input type="text" id="tcgSearchInput" placeholder="Corregir nombre..." />
+            <input type="text" id="tcgSearchInput" placeholder="Nombre Pokémon (ej: Charizard VMAX)..." />
             <button type="button" class="btn-primary" id="btnTcgSearch" style="width:auto;padding:10px 12px;">Buscar</button>
           </div>
-          <button type="button" class="btn-magic" id="btnAutoAnalyze" style="width:100%;margin-top:8px;padding:9px 10px;font-size:0.82rem;">
-            🔄 Re-leer Foto
-          </button>
+          <div style="display:flex;gap:6px;margin-top:6px;">
+            <button type="button" class="btn-secondary" id="btnClearOcrName" style="flex:1;padding:7px 8px;font-size:0.76rem;">🧹 Limpiar OCR</button>
+            <button type="button" class="btn-magic" id="btnAutoAnalyze" style="flex:1.4;padding:7px 8px;font-size:0.76rem;">🔄 Re-leer Foto</button>
+          </div>
         </div>
       </div>
 

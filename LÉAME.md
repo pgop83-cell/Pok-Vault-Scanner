@@ -1,8 +1,6 @@
-# PokéVault Scanner (`v1.5.0` - Escáner Pantalla Completa + Ventana Instantánea de Resultado)
+# PokéVault Scanner (`v1.5.1` - Filtro OCR Anti-Ruido + Respaldo Pokédex TCG)
 
-Aplicación Web Progresiva (PWA) para jóvenes entrenadores: pantalla de cámara a pantalla completa sin scroll, captura inmediata en 1 solo paso al detectar la carta y ventana emergente con los datos listos para guardar en el álbum o escanear otra.
-
-## Novedades en `v1.5.0`
-- **Pantalla Inicial 100 % Cámara (Sin Scroll):** El visor ocupa toda la pantalla disponible con controles inferiores fijos (`Foto Manual`, `Galería`, `Manual`).
-- **Detección en 1 Solo Paso:** En cuanto detecta la carta estable dentro del marco, dispara la foto inmediatamente (sin exigir 3 pasadas).
-- **Ventana Emergente de Resultado:** Al capturar la carta, se abre automáticamente una ventana con la vista previa, el reconocimiento automático (OCR multicapa adaptado a cartas brillantes/Rainbow + Pokédex TCG) y dos botones directos: **Guardar en Álbum** o **Escanear Otra**.
+## Novedades en `v1.5.1`
+- **Filtro OCR Anti-Ruido:** Evita que lecturas rotas por reflejos holográficos/brillos (como fragmentos sin sentido) rellenen un nombre falso o bloqueen la búsqueda.
+- **Botón "🧹 Limpiar OCR":** Borra el texto leído en un toque y enfoca el buscador para escribir el nombre rápidamente.
+- **Respaldo Pokédex Dual:** Consulta Pokémon TCG API y, si tarda o no devuelve resultados, recurre automáticamente a TCGdex (`es`/`en`).
