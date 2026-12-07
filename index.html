@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>PokéVault Scanner v1.0.0</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>PokéVault Scanner</h1>
+      <span class="version-badge" id="appVersionBadge">v1.0.0</span>
+    </div>
+    <div class="vault-status" id="persistStatus">🔒 Álbum local protegido</div>
+  </header>
+
+  <main>
+    <!-- PESTAÑA 1: ESCÁNER -->
+    <section id="tab-scanner" class="tab-panel active">
+      <div class="card-box">
+        <div class="camera-wrapper">
+          <video id="cameraFeed" autoplay playsinline muted></video>
+          <img id="previewImg" alt="Vista previa carta" style="display:none;" />
+          <div class="card-guide" id="cardGuide"></div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn-primary" id="btnCapture">📸 Capturar Carta</button>
+          <label class="btn-secondary btn-label" for="fileInput">🖼️ Subir Foto</label>
+          <input type="file" id="fileInput" accept="image/*" capture="environment" hidden />
+        </div>
+        <div class="btn-row" id="retakeRow" style="display:none;">
+          <button type="button" class="btn-secondary" id="btnRetake">🔄 Volver a Cámara</button>
+          <button type="button" class="btn-secondary" id="btnAutoAnalyze">✨ Identificar con IA</button>
+        </div>
+      </div>
+
+      <!-- BÚSQUEDA EN POKÉMON TCG API -->
+      <div class="card-box">
+        <label for="tcgSearchInput">Buscar carta oficial en Pokémon TCG (cotización real USD → EUR €)</label>
+        <div class="search-bar" style="margin-top:6px;">
+          <input type="text" id="tcgSearchInput" placeholder="Ej: Charizard, Pikachu VMAX, Umbreon..." />
+          <button type="button" class="btn-primary" id="btnTcgSearch" style="width:auto;">Buscar</button>
+        </div>
+        <div id="tcgStatus" style="font-size:0.8rem; color:var(--muted);"></div>
+        <div class="api-results" id="tcgResults"></div>
+      </div>
+
+      <!-- FICHA DE LA CARTA PARA GUARDAR -->
+      <div class="card-box">
+        <h2 style="font-size:1rem; margin-bottom:4px;">Ficha y Valoración (€)</h2>
+        <p style="font-size:0.78rem; color:var(--muted);">Revisa o completa los datos antes de guardarla en el álbum inborrable de este dispositivo.</p>
+
+        <form id="cardForm" class="form-grid">
+          <div class="form-group full">
+            <label for="cardName">Nombre de la carta *</label>
+            <input type="text" id="cardName" required placeholder="Ej: Charizard ex" />
+          </div>
+
+          <div class="form-group">
+            <label for="cardSet">Expansión / Set</label>
+            <input type="text" id="cardSet" placeholder="Ej: 151 / Obsidian Flames" />
+          </div>
+
+          <div class="form-group">
+            <label for="cardNumber">Número</label>
+            <input type="text" id="cardNumber" placeholder="Ej: 199/165" />
+          </div>
+
+          <div class="form-group">
+            <label for="cardRarity">Rareza</label>
+            <select id="cardRarity">
+              <option value="Común">Común</option>
+              <option value="Infrecuente">Infrecuente</option>
+              <option value="Rara">Rara</option>
+              <option value="Rara Holo">Rara Holo</option>
+              <option value="Ultra Rara (ex / V / GX)">Ultra Rara (ex / V / GX)</option>
+              <option value="Ilustración Especial (SIR / Alt Art)">Ilustración Especial (SIR / Alt Art)</option>
+              <option value="Hiper Rara / Secreta">Hiper Rara / Secreta</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="cardCondition">Estado</label>
+            <select id="cardCondition">
+              <option value="Mint / Near Mint (NM)">Near Mint (NM)</option>
+              <option value="Excellent (EX)">Excellent (EX)</option>
+              <option value="Good (GD)">Good (GD)</option>
+              <option value="Played (PL)">Played (PL)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="priceMin">Precio Mínimo (€)</label>
+            <input type="number" step="0.01" min="0" id="priceMin" placeholder="0.00" />
+          </div>
+
+          <div class="form-group">
+            <label for="priceMarket">Valor Mercado (€) *</label>
+            <input type="number" step="0.01" min="0" id="priceMarket" required placeholder="0.00" />
+          </div>
+
+          <div class="form-group">
+            <label for="priceMax">Precio Máximo (€)</label>
+            <input type="number" step="0.01" min="0" id="priceMax" placeholder="0.00" />
+          </div>
+
+          <div class="form-group">
+            <label for="cardQty">Cantidad</label>
+            <input type="number" min="1" value="1" id="cardQty" />
+          </div>
+
+          <div class="form-group full">
+            <label for="cardNotes">Notas adicionales</label>
+            <input type="text" id="cardNotes" placeholder="Primera edición, holo reverse, idioma..." />
+          </div>
+
+          <div class="form-group full" style="margin-top:6px;">
+            <button type="submit" class="btn-success">💾 Guardar en el Álbum del Dispositivo</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 2: ÁLBUM LOCAL -->
+    <section id="tab-album" class="tab-panel">
+      <div class="stats-bar">
+        <div class="stat-card">
+          <div class="val" id="statTotalCards">0</div>
+          <div class="lbl">Cartas Totales</div>
+        </div>
+        <div class="stat-card">
+          <div class="val" id="statUniqueCards">0</div>
+          <div class="lbl">Únicas</div>
+        </div>
+        <div class="stat-card">
+          <div class="val" id="statTotalValue">0,00 €</div>
+          <div class="lbl">Valor Álbum</div>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <input type="text" id="albumFilter" placeholder="Filtrar álbum por nombre, set o rareza..." />
+      </div>
+
+      <div class="album-grid" id="albumGrid"></div>
+      <p id="emptyAlbumMsg" style="text-align:center; color:var(--muted); padding:32px 12px; display:none;">
+        Tu álbum local está vacío. Escanea o añade tu primera carta Pokémon.
+      </p>
+    </section>
+
+    <!-- PESTAÑA 3: AJUSTES Y SEGURIDAD -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="card-box">
+        <h2 style="font-size:1rem; margin-bottom:8px;">🤖 API Key Gemini (Opcional)</h2>
+        <p style="font-size:0.82rem; color:var(--muted); margin-bottom:10px;">
+          Para reconocimiento automático por foto con Gemini Vision, introduce tu API key de Google AI Studio. Se guarda solo en este dispositivo.
+        </p>
+        <div class="search-bar">
+          <input type="password" id="geminiApiKey" placeholder="AIzaSy..." />
+          <button type="button" class="btn-primary" id="btnSaveApiKey" style="width:auto;">Guardar</button>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <h2 style="font-size:1rem; margin-bottom:8px;">📦 Copia de Seguridad del Dispositivo</h2>
+        <p style="font-size:0.82rem; color:var(--muted); margin-bottom:12px;">
+          Exporta todo el álbum local a un archivo JSON o importa cartas desde otra copia sin sobrescribir las existentes.
+        </p>
+        <div class="btn-row">
+          <button type="button" class="btn-secondary" id="btnExportJson">⬇️ Exportar Álbum</button>
+          <label class="btn-secondary btn-label" for="importJsonInput">⬆️ Importar JSON</label>
+          <input type="file" id="importJsonInput" accept="application/json" hidden />
+        </div>
+      </div>
+
+      <div class="card-box">
+        <h2 style="font-size:1rem; margin-bottom:8px;">🛡️ Protección Anti-Borrado</h2>
+        <p style="font-size:0.82rem; color:var(--muted); margin-bottom:12px;">
+          El álbum reside exclusivamente en la base de datos IndexedDB persistente de este dispositivo. La aplicación nunca borra cartas por sí sola. Solo tú puedes eliminar cartas confirmando explícitamente la acción.
+        </p>
+        <button type="button" class="btn-danger" id="btnRequestWipeAll" style="width:100%;">
+          🗑️ Solicitar borrado completo del álbum...
+        </button>
+      </div>
+
+      <div class="card-box" style="text-align:center; font-size:0.8rem; color:var(--muted);">
+        PokéVault Scanner · Versión <strong style="color:var(--text);">v1.0.0</strong>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button type="button" class="nav-btn active" data-tab="tab-scanner">📷<span>Escáner</span></button>
+    <button type="button" class="nav-btn" data-tab="tab-album">🗂️<span>Mi Álbum</span></button>
+    <button type="button" class="nav-btn" data-tab="tab-settings">⚙️<span>Ajustes</span></button>
+  </nav>
+
+  <!-- MODAL DE CONFIRMACIÓN EXPLÍCITA DE BORRADO -->
+  <div class="modal-backdrop" id="deleteModal">
+    <div class="modal">
+      <h3>⚠️ Confirmación Expresa Requerida</h3>
+      <p id="deleteModalText">
+        Por seguridad, ninguna carta se elimina sin confirmación explícita. Escribe <strong>ELIMINAR</strong> para confirmar.
+      </p>
+      <input type="text" id="deleteConfirmInput" placeholder="Escribe ELIMINAR" autocomplete="off" />
+      <div class="btn-row" style="margin-top:14px;">
+        <button type="button" class="btn-secondary" id="btnCancelDelete">Cancelar</button>
+        <button type="button" class="btn-danger" id="btnConfirmDelete">Confirmar Borrado</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="captureCanvas" hidden></canvas>
+  <script src="./app.js"></script>
+</body>
+</html>
