@@ -1,6 +1,7 @@
 package com.pokevault.scanner.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -36,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -81,18 +84,19 @@ fun AlbumScreen(vm: AppViewModel) {
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
-        modifier = Modifier.fillMaxSize().background(Navy).padding(horizontal = 12.dp),
+        modifier = Modifier.fillMaxSize().background(Sky).padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(top = 12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Stat("Cartas", "$totalQty", Modifier.weight(1f))
-                    Stat("Valor total", euros(totalValue), Modifier.weight(1.4f))
+                Text("📒 Mi álbum", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Black)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
+                    Stat("🃏 Cartas", "$totalQty", Purple, Modifier.weight(1f))
+                    Stat("💶 Valor total", euros(totalValue), Green, Modifier.weight(1.4f))
                 }
                 Badges(cards, totalQty)
-                busy?.let { Text(it, color = Yellow, modifier = Modifier.padding(top = 6.dp)) }
+                busy?.let { Text(it, color = Orange, modifier = Modifier.padding(top = 6.dp)) }
                 OutlinedTextField(
                     value = filter, onValueChange = { filter = it },
                     label = { Text("Buscar en mi álbum") }, singleLine = true,
@@ -134,40 +138,67 @@ fun AlbumScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun Stat(label: String, value: String, modifier: Modifier) {
+private fun Stat(label: String, value: String, color: Color, modifier: Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(NavyLight).padding(12.dp),
+        modifier.clip(RoundedCornerShape(18.dp)).background(color).padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(value, color = Yellow, fontSize = 22.sp, fontWeight = FontWeight.Black)
-        Text(label, color = Muted, fontSize = 12.sp)
+        Text(value, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
+        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
+}
+
+private data class Badge(val icon: String, val name: String, val have: Int, val need: Int) {
+    val unlocked get() = have >= need
+    val progress get() = (have.toFloat() / need).coerceIn(0f, 1f)
 }
 
 @Composable
 private fun Badges(cards: List<CardEntity>, totalQty: Int) {
-    val shiny = cards.any { r -> listOf("holo", "rara", "rare", "ultra", "ilustración", "illustration", "secret", "secreta", "hiper", "hyper").any { r.rarity.contains(it, true) } }
-    val treasure = cards.any { it.priceEur >= 10.0 }
+    val shinyWords = listOf("holo", "rara", "rare", "ultra", "ilustración", "illustration", "secret", "secreta", "hiper", "hyper")
+    val shiny = cards.count { c -> shinyWords.any { c.rarity.contains(it, true) } }
+    val treasure = cards.count { it.priceEur >= 10.0 }
+    val typesSeen = cards.flatMap { it.types.split(",") }.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet().size
+    val favs = cards.count { it.favorite }
     val badges = listOf(
-        "🥚 Primera carta" to (totalQty >= 1),
-        "🎒 5 cartas" to (totalQty >= 5),
-        "👑 10 cartas" to (totalQty >= 10),
-        "🏆 50 cartas" to (totalQty >= 50),
-        "✨ Carta brillante" to shiny,
-        "💎 Tesoro (+10 €)" to treasure,
+        Badge("🥚", "Primera carta", totalQty, 1),
+        Badge("🎒", "5 cartas", totalQty, 5),
+        Badge("👑", "10 cartas", totalQty, 10),
+        Badge("🏆", "50 cartas", totalQty, 50),
+        Badge("🚀", "100 cartas", totalQty, 100),
+        Badge("✨", "Carta brillante", shiny, 1),
+        Badge("🌈", "5 tipos distintos", typesSeen, 5),
+        Badge("💎", "Tesoro de +10 €", treasure, 1),
+        Badge("⭐", "3 favoritas", favs, 3),
     )
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        badges.forEach { (label, unlocked) ->
-            Text(
-                label,
-                color = if (unlocked) Navy else Muted,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(if (unlocked) Yellow else NavyLight)
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-            )
+    val almost = badges.filter { !it.unlocked && it.progress >= 0.6f }
+    Column(Modifier.padding(top = 10.dp)) {
+        Text("🏅 Mis insignias (${badges.count { it.unlocked }}/${badges.size})", color = Ink, fontWeight = FontWeight.Black, fontSize = 18.sp)
+        if (almost.isNotEmpty()) {
+            Text("¡Casi lo tienes! ${almost.joinToString { it.icon + " " + it.name }}", color = Orange, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            badges.forEach { b ->
+                Column(
+                    Modifier
+                        .width(92.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (b.unlocked) Yellow else CardWhite)
+                        .padding(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(b.icon, fontSize = 30.sp, modifier = Modifier.alpha(if (b.unlocked) 1f else 0.35f))
+                    Text(b.name, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2)
+                    if (!b.unlocked) {
+                        LinearProgressIndicator(
+                            progress = { b.progress },
+                            color = Green, trackColor = SkyDeep,
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(6.dp).clip(RoundedCornerShape(3.dp))
+                        )
+                        Text("${b.have.coerceAtMost(b.need)}/${b.need}", color = Muted, fontSize = 10.sp)
+                    }
+                }
+            }
         }
     }
 }
@@ -175,7 +206,12 @@ private fun Badges(cards: List<CardEntity>, totalQty: Int) {
 @Composable
 private fun AlbumTile(c: CardEntity, onClick: () -> Unit, onFav: () -> Unit) {
     Column(
-        Modifier.clip(RoundedCornerShape(12.dp)).background(NavyLight).clickable(onClick = onClick).padding(8.dp)
+        Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(CardWhite)
+            .border(3.dp, typeColor(c.types), RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(8.dp)
     ) {
         Box {
             val url = cardImageUrl(c.imageUrl, large = true)
@@ -186,24 +222,24 @@ private fun AlbumTile(c: CardEntity, onClick: () -> Unit, onFav: () -> Unit) {
                 )
             } else {
                 Box(
-                    Modifier.fillMaxWidth().aspectRatio(63f / 88f).clip(RoundedCornerShape(8.dp)).background(Navy),
+                    Modifier.fillMaxWidth().aspectRatio(63f / 88f).clip(RoundedCornerShape(8.dp)).background(Sky),
                     contentAlignment = Alignment.Center
                 ) { Text("🃏", fontSize = 40.sp) }
             }
             Text(
                 if (c.favorite) "⭐" else "☆",
                 fontSize = 24.sp,
-                color = if (c.favorite) Yellow else Color.White,
+                color = if (c.favorite) Yellow else Ink,
                 modifier = Modifier.align(Alignment.TopEnd).clickable(onClick = onFav).padding(4.dp)
             )
             if (c.qty > 1) {
                 Text(
-                    "x${c.qty}", color = Navy, fontWeight = FontWeight.Black,
+                    "x${c.qty}", color = Ink, fontWeight = FontWeight.Black,
                     modifier = Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(8.dp)).background(Yellow).padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
         }
-        Text(c.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+        Text(c.name, color = Ink, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
         Text(listOf(c.setName, c.number).filter { it.isNotBlank() }.joinToString(" · "), color = Muted, fontSize = 11.sp, maxLines = 1)
         Text(euros(c.priceEur), color = Green, fontWeight = FontWeight.Black, fontSize = 16.sp)
     }

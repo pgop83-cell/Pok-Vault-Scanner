@@ -56,7 +56,7 @@ fun ResultPanel(vm: AppViewModel, state: ScanState) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xF20B132B))
+            .background(Color(0xF7E6F4FF))
             .clickable(enabled = false) {}
     ) {
         LazyVerticalGrid(
@@ -72,10 +72,10 @@ fun ResultPanel(vm: AppViewModel, state: ScanState) {
                         Modifier.fillMaxWidth().padding(top = 80.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        CircularProgressIndicator(color = Yellow)
+                        CircularProgressIndicator(color = Orange)
                         Text(
                             "Buscando ${state.hints.name ?: "tu carta"}...",
-                            color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(top = 16.dp)
+                            color = Ink, fontSize = 18.sp, modifier = Modifier.padding(top = 16.dp)
                         )
                     }
                 }
@@ -84,7 +84,7 @@ fun ResultPanel(vm: AppViewModel, state: ScanState) {
                     item(span = { GridItemSpan(maxLineSpan) }) { SelectedCard(vm, state, onNotThis = { showOthers = !showOthers }) }
                     if (showOthers && state.others.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            Text("¿Cuál es la tuya?", color = Yellow, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text("¿Cuál es la tuya?", color = Orange, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         }
                         items(state.others, key = { it.id }) { BriefTile(it) { vm.pick(it) } }
                     }
@@ -92,7 +92,7 @@ fun ResultPanel(vm: AppViewModel, state: ScanState) {
 
                 is ScanState.Candidates -> {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text(state.message, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(state.message, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     }
                     items(state.briefs, key = { it.id }) { BriefTile(it) { vm.pick(it) } }
                 }
@@ -105,7 +105,7 @@ fun ResultPanel(vm: AppViewModel, state: ScanState) {
                 OutlinedButton(
                     onClick = { vm.closeResult() },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).height(52.dp)
-                ) { Text("🔄 Escanear otra", color = Color.White, fontSize = 16.sp) }
+                ) { Text("🔄 Escanear otra", color = Ink, fontSize = 16.sp) }
             }
         }
     }
@@ -116,14 +116,14 @@ private fun SelectedCard(vm: AppViewModel, s: ScanState.Selected, onNotThis: () 
     var qty by remember(s.card.id) { mutableIntStateOf(1) }
     val card = s.card
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        Text("✨ ¡Carta encontrada!", color = Yellow, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("✨ ¡Carta encontrada!", color = Orange, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         AsyncImage(
             model = cardImageUrl(card.image, large = true),
             contentDescription = card.name,
             contentScale = ContentScale.Fit,
             modifier = Modifier.padding(top = 12.dp).width(220.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(10.dp))
         )
-        Text(card.name, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+        Text(card.name, color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
         Text(
             listOfNotNull(card.setName, card.printedNumber, card.rarity, card.hp?.let { "PS $it" }).joinToString(" · "),
             color = Muted, textAlign = TextAlign.Center
@@ -153,26 +153,26 @@ private fun SelectedCard(vm: AppViewModel, s: ScanState.Selected, onNotThis: () 
         )
 
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
-            Text("¿Cuántas tienes?", color = Color.White)
+            Text("¿Cuántas tienes?", color = Ink)
             Spacer(Modifier.width(12.dp))
             OutlinedButton(onClick = { if (qty > 1) qty-- }, modifier = Modifier.size(44.dp), contentPadding = ButtonDefaults.TextButtonContentPadding) {
-                Text("−", color = Color.White, fontSize = 20.sp)
+                Text("−", color = Ink, fontSize = 20.sp)
             }
-            Text("$qty", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp))
+            Text("$qty", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp))
             OutlinedButton(onClick = { qty++ }, modifier = Modifier.size(44.dp), contentPadding = ButtonDefaults.TextButtonContentPadding) {
-                Text("+", color = Color.White, fontSize = 20.sp)
+                Text("+", color = Ink, fontSize = 20.sp)
             }
         }
 
         Button(
             onClick = { vm.saveSelected(qty) },
             modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(60.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Navy)
+            colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Ink)
         ) { Text("⭐ Guardar en mi álbum", fontSize = 20.sp, fontWeight = FontWeight.Bold) }
 
         if (s.others.isNotEmpty()) {
             OutlinedButton(onClick = onNotThis, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Text("🤔 No es esta, ver otras", color = Color.White)
+                Text("🤔 No es esta, ver otras", color = Ink)
             }
         }
     }
@@ -183,7 +183,7 @@ private fun BriefTile(b: TcgBrief, onClick: () -> Unit) {
     Column(
         Modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(NavyLight)
+            .background(CardWhite)
             .clickable(onClick = onClick)
             .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -194,7 +194,7 @@ private fun BriefTile(b: TcgBrief, onClick: () -> Unit) {
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxWidth().aspectRatio(63f / 88f)
         )
-        Text(b.name, color = Color.White, fontSize = 12.sp, maxLines = 1, textAlign = TextAlign.Center)
+        Text(b.name, color = Ink, fontSize = 12.sp, maxLines = 1, textAlign = TextAlign.Center)
         Text("Nº ${b.localId}", color = Muted, fontSize = 11.sp)
     }
 }
@@ -205,7 +205,7 @@ private fun NotFound(vm: AppViewModel, s: ScanState.NotFound) {
     var number by remember { mutableStateOf(s.hints.number ?: "") }
     var price by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("😕 ${s.message}", color = Color.White, fontSize = 18.sp)
+        Text("😕 ${s.message}", color = Ink, fontSize = 18.sp)
         OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(value = number, onValueChange = { number = it }, label = { Text("Número (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Button(onClick = { vm.manualSearch(name, number) }, modifier = Modifier.fillMaxWidth()) { Text("🔍 Buscar otra vez") }
@@ -218,6 +218,6 @@ private fun NotFound(vm: AppViewModel, s: ScanState.NotFound) {
             onClick = { vm.saveManual(name, price.replace(',', '.').toDoubleOrNull() ?: 0.0, 1) },
             enabled = name.isNotBlank(),
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Guardar a mano", color = Color.White) }
+        ) { Text("Guardar a mano", color = Ink) }
     }
 }

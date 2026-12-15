@@ -14,7 +14,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,8 +28,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pokevault.scanner.ui.AlbumScreen
-import com.pokevault.scanner.ui.Navy
-import com.pokevault.scanner.ui.NavyLight
+import com.pokevault.scanner.ui.CardWhite
+import com.pokevault.scanner.ui.CelebrationOverlay
+import com.pokevault.scanner.ui.Ink
+import com.pokevault.scanner.ui.Sky
 import com.pokevault.scanner.ui.ScannerScreen
 import com.pokevault.scanner.ui.SettingsScreen
 import com.pokevault.scanner.ui.Yellow
@@ -39,13 +42,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = Yellow,
-                    onPrimary = Navy,
-                    background = Navy,
-                    surface = NavyLight,
+                colorScheme = lightColorScheme(
+                    primary = Color(0xFF3FA9F5),
+                    onPrimary = Color.White,
+                    background = Sky,
+                    onBackground = Ink,
+                    surface = CardWhite,
+                    onSurface = Ink,
                     secondaryContainer = Yellow,
-                    onSecondaryContainer = Navy,
+                    onSecondaryContainer = Ink,
                 )
             ) {
                 PokeVaultApp()
@@ -69,9 +74,9 @@ fun PokeVaultApp(vm: AppViewModel = viewModel()) {
     }
 
     Scaffold(
-        containerColor = Navy,
+        containerColor = Sky,
         bottomBar = {
-            NavigationBar(containerColor = NavyLight) {
+            NavigationBar(containerColor = CardWhite) {
                 tabs.forEachIndexed { i, (icon, label) ->
                     NavigationBarItem(
                         selected = tab == i,
@@ -91,6 +96,7 @@ fun PokeVaultApp(vm: AppViewModel = viewModel()) {
                 1 -> AlbumScreen(vm)
                 else -> SettingsScreen(vm)
             }
+            CelebrationOverlay(vm)
         }
     }
 }

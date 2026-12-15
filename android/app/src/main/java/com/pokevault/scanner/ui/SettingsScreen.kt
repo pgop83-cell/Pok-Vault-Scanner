@@ -47,10 +47,10 @@ fun SettingsScreen(vm: AppViewModel) {
     var parentUnlocked by remember { mutableStateOf(false) }
 
     Column(
-        Modifier.fillMaxSize().background(Navy).verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().background(Sky).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("⚙️ Ajustes", color = Yellow, fontSize = 24.sp, fontWeight = FontWeight.Black)
+        Text("⚙️ Ajustes", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Black)
         Section {
             ToggleRow("🔊 Sonido al guardar", sound) { sound = it; vm.sound = it }
             ToggleRow("⚡ Captura automática al leer la carta", auto) { auto = it; vm.autoScan = it }
@@ -74,7 +74,7 @@ fun SettingsScreen(vm: AppViewModel) {
 @Composable
 private fun Section(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(NavyLight).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CardWhite).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) { content() }
 }
@@ -82,7 +82,7 @@ private fun Section(content: @Composable () -> Unit) {
 @Composable
 private fun ToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text(label, color = Color.White, modifier = Modifier.weight(1f))
+        Text(label, color = Ink, modifier = Modifier.weight(1f))
         Switch(checked = value, onCheckedChange = onChange)
     }
 }
@@ -95,8 +95,8 @@ private fun ParentGate(onUnlock: () -> Unit) {
     var answer by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
     Section {
-        Text("👨‍👩‍👧 Zona de padres", color = Yellow, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Text("Para entrar, resuelve: ¿cuánto es $a × $b?", color = Color.White)
+        Text("👨‍👩‍👧 Zona de padres", color = Purple, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text("Para entrar, resuelve: ¿cuánto es $a × $b?", color = Ink)
         OutlinedTextField(
             value = answer, onValueChange = { answer = it; wrong = false }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -121,7 +121,7 @@ private fun ParentZone(vm: AppViewModel) {
     }
 
     Section {
-        Text("👨‍👩‍👧 Zona de padres", color = Yellow, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text("👨‍👩‍👧 Zona de padres", color = Purple, fontWeight = FontWeight.Bold, fontSize = 18.sp)
         ToggleRow("🇪🇸 Buscar primero cartas en español", spanishFirst) { spanishFirst = it; vm.spanishFirst = it }
 
         Button(onClick = { vm.refreshPrices() }, enabled = busy == null, modifier = Modifier.fillMaxWidth()) {
@@ -133,17 +133,17 @@ private fun ParentZone(vm: AppViewModel) {
                 exportLauncher.launch("pokevault-copia-$date.json")
             },
             modifier = Modifier.fillMaxWidth()
-        ) { Text("⬇️ Guardar copia de seguridad", color = Color.White) }
+        ) { Text("⬇️ Guardar copia de seguridad", color = Ink) }
         OutlinedButton(
             onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
             modifier = Modifier.fillMaxWidth()
-        ) { Text("⬆️ Cargar copia (también la de la web)", color = Color.White) }
+        ) { Text("⬆️ Cargar copia (también la de la web)", color = Ink) }
 
         OutlinedButton(onClick = { confirmWipe = !confirmWipe }, modifier = Modifier.fillMaxWidth()) {
             Text("🗑️ Vaciar todo el álbum", color = PokeRed)
         }
         if (confirmWipe) {
-            Text("Esto borra todas las cartas de este móvil. Escribe ELIMINAR para confirmar.", color = Color.White, fontSize = 13.sp)
+            Text("Esto borra todas las cartas de este móvil. Escribe ELIMINAR para confirmar.", color = Ink, fontSize = 13.sp)
             OutlinedTextField(value = wipeWord, onValueChange = { wipeWord = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Button(
                 onClick = { vm.deleteAll(); confirmWipe = false; wipeWord = "" },

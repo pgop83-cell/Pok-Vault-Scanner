@@ -44,6 +44,9 @@ sealed interface ScanState {
     data class NotFound(val hints: CardHints, val message: String) : ScanState
 }
 
+/** Datos para la animación de celebración al guardar una carta. */
+data class Celebration(val name: String, val imageUrl: String?, val priceEur: Double, val repeated: Int)
+
 class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val dao = AppDatabase.get(app).cards()
@@ -61,6 +64,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _toast = MutableStateFlow<String?>(null)
     val toast: StateFlow<String?> = _toast.asStateFlow()
+
+    private val _celebrate = MutableStateFlow<Celebration?>(null)
+    val celebrate: StateFlow<Celebration?> = _celebrate.asStateFlow()
+    fun endCelebration() { _celebrate.value = null }
 
     private val _busy = MutableStateFlow<String?>(null)
     /** Mensaje de una tarea larga en curso (p. ej. actualizar precios), o null. */
@@ -245,11 +252,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val existing = dao.findSame(s.card.id, s.variant.name)
             if (existing != null) {
                 dao.update(existing.copy(qty = existing.qty + qty))
-                _toast.value = "¡Ya tenías ${s.card.name}! Ahora tienes ${existing.qty + qty}."
+                _celebrate.value = Celebration(s.card.name, existing.imageUrl, existing.priceEur, existing.qty + qty)
             } else {
                 val cover = s.card.image ?: coverFromOtherLang(s.card) ?: findCover(s.card.name, s.card.localId)
                 dao.insert(entityFrom(s.card, s.variant, s.price, qty).copy(imageUrl = cover))
-                _toast.value = "¡${s.card.name} guardada en tu álbum!"
+                _celebrate.value = Celebration(s.card.name, cover, s.price?.eur ?: 0.0, 0)
             }
             playChime()
             closeResult()
@@ -282,16 +289,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun saveManual(name: String, priceEur: Double, qty: Int) {
         if (name.isBlank()) return
         viewModelScope.launch {
+            val cover = findCover(name.trim(), null)
             dao.insert(
                 CardEntity(
                     id = UUID.randomUUID().toString(), tcgId = null, lang = "es", name = name.trim(),
                     kind = CardKind.POKEMON.name, hp = 0, types = "", rarity = "", setName = "", number = "",
                     variant = Variant.NORMAL.name, qty = qty.coerceAtLeast(1), priceEur = priceEur,
                     priceSource = "Puesto a mano", priceApprox = true, priceUpdatedAt = System.currentTimeMillis(),
-                    imageUrl = findCover(name.trim(), null), favorite = false, createdAt = System.currentTimeMillis(),
+                    imageUrl = cover, favorite = false, createdAt = System.currentTimeMillis(),
                 )
             )
-            _toast.value = "¡${name.trim()} guardada!"
+            _celebrate.value = Celebration(name.trim(), cover, priceEur, 0)
             playChime()
             closeResult()
         }

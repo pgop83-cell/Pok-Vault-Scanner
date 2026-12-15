@@ -64,15 +64,15 @@ fun ScannerScreen(vm: AppViewModel) {
     val analyzer = remember { CardTextAnalyzer(isPaused = { vm.isScannerPaused() }, onHints = { vm.onHints(it) }) }
     DisposableEffect(Unit) { onDispose { analyzer.close() } }
 
-    Box(Modifier.fillMaxSize().background(Navy)) {
+    Box(Modifier.fillMaxSize().background(Sky)) {
         if (hasCamera) {
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.weight(1f).fillMaxWidth().background(CameraDark)) {
                     CameraPreview(analyzer = analyzer, modifier = Modifier.fillMaxSize())
                     CardGuide(live)
                 }
                 Row(
-                    Modifier.fillMaxWidth().background(NavyLight).padding(12.dp),
+                    Modifier.fillMaxWidth().background(CardWhite).padding(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
@@ -83,7 +83,7 @@ fun ScannerScreen(vm: AppViewModel) {
                     OutlinedButton(
                         onClick = { showManual = true },
                         modifier = Modifier.weight(1f).height(56.dp)
-                    ) { Text("✏️ Escribir", fontSize = 16.sp, color = Color.White) }
+                    ) { Text("✏️ Escribir", fontSize = 16.sp, color = Ink) }
                 }
             }
         } else {
@@ -94,13 +94,13 @@ fun ScannerScreen(vm: AppViewModel) {
             ) {
                 Text(
                     "Necesito la cámara para escanear tus cartas",
-                    color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+                    color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
                 )
                 Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }, modifier = Modifier.padding(top = 16.dp)) {
                     Text("Permitir cámara")
                 }
                 OutlinedButton(onClick = { showManual = true }, modifier = Modifier.padding(top = 8.dp)) {
-                    Text("Buscar escribiendo el nombre", color = Color.White)
+                    Text("Buscar escribiendo el nombre", color = Ink)
                 }
             }
         }
