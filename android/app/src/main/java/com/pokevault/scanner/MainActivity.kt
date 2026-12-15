@@ -1,112 +1,96 @@
 package com.pokevault.scanner
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-
-private val Navy = Color(0xFF0B132B)
-private val Yellow = Color(0xFFFFCB05)
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pokevault.scanner.ui.AlbumScreen
+import com.pokevault.scanner.ui.Navy
+import com.pokevault.scanner.ui.NavyLight
+import com.pokevault.scanner.ui.ScannerScreen
+import com.pokevault.scanner.ui.SettingsScreen
+import com.pokevault.scanner.ui.Yellow
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Yellow, background = Navy)) {
-                ScannerScreen()
-            }
-        }
-    }
-}
-
-@Composable
-fun ScannerScreen() {
-    val context = LocalContext.current
-    var hasCamera by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED
-        )
-    }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        hasCamera = it
-    }
-    LaunchedEffect(Unit) {
-        if (!hasCamera) launcher.launch(Manifest.permission.CAMERA)
-    }
-
-    Box(modifier = Modifier.fillMaxSize().padding(0.dp)) {
-        if (hasCamera) {
-            CameraPreview(modifier = Modifier.fillMaxSize())
-            CardGuide()
-        } else {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    "Necesito la cámara para escanear tus cartas",
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Yellow,
+                    onPrimary = Navy,
+                    background = Navy,
+                    surface = NavyLight,
+                    secondaryContainer = Yellow,
+                    onSecondaryContainer = Navy,
                 )
-                Button(
-                    onClick = { launcher.launch(Manifest.permission.CAMERA) },
-                    modifier = Modifier.padding(top = 16.dp)
-                ) { Text("Permitir cámara") }
+            ) {
+                PokeVaultApp()
             }
         }
     }
 }
 
-/** Marco amarillo con la proporción de una carta (63 x 88 mm). */
+private val tabs = listOf("📷" to "Escáner", "📒" to "Mi álbum", "⚙️" to "Ajustes")
+
 @Composable
-fun CardGuide() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.72f)
-                .aspectRatio(63f / 88f)
-                .border(3.dp, Yellow, RoundedCornerShape(16.dp))
-        )
-        Text(
-            "Pon la carta dentro del marco",
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp)
-        )
+fun PokeVaultApp(vm: AppViewModel = viewModel()) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    val toast by vm.toast.collectAsState()
+    LaunchedEffect(toast) {
+        toast?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            vm.clearToast()
+        }
+    }
+
+    Scaffold(
+        containerColor = Navy,
+        bottomBar = {
+            NavigationBar(containerColor = NavyLight) {
+                tabs.forEachIndexed { i, (icon, label) ->
+                    NavigationBarItem(
+                        selected = tab == i,
+                        onClick = { tab = i },
+                        icon = { Text(icon, fontSize = 22.sp) },
+                        label = { Text(label) },
+                        colors = NavigationBarItemDefaults.colors(indicatorColor = Yellow)
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (tab) {
+                // La cámara solo está encendida en la pestaña del escáner.
+                0 -> ScannerScreen(vm)
+                1 -> AlbumScreen(vm)
+                else -> SettingsScreen(vm)
+            }
+        }
     }
 }

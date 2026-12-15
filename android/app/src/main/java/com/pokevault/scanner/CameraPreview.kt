@@ -1,14 +1,19 @@
 package com.pokevault.scanner
 
+import android.util.Size
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,19 +28,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.pokevault.scanner.scan.CardTextAnalyzer
+import java.util.concurrent.Executors
 
 /**
- * Vista previa de la cámara trasera con CameraX.
+ * Cámara trasera con CameraX: vista previa + lectura de texto en vivo.
  * Tocar la pantalla enfoca en ese punto; el botón enciende la linterna.
  */
 @Composable
-fun CameraPreview(modifier: Modifier = Modifier) {
+fun CameraPreview(
+    analyzer: CardTextAnalyzer,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember {
         PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
     }
-    var camera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
+    val executor = remember { Executors.newSingleThreadExecutor() }
+    var camera by remember { mutableStateOf<Camera?>(null) }
     var torchOn by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
@@ -45,16 +56,31 @@ fun CameraPreview(modifier: Modifier = Modifier) {
             val preview = Preview.Builder().build().also {
                 it.setSurfaceProvider(previewView.surfaceProvider)
             }
+            val analysis = ImageAnalysis.Builder()
+                .setResolutionSelector(
+                    ResolutionSelector.Builder()
+                        .setResolutionStrategy(
+                            ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                        )
+                        .build()
+                )
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build()
+                .also { it.setAnalyzer(executor, analyzer) }
             provider.unbindAll()
-            camera = provider.bindToLifecycle(
-                lifecycleOwner,
-                CameraSelector.DEFAULT_BACK_CAMERA,
-                preview
-            )
+            camera = runCatching {
+                provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+            }.getOrNull()
         }, ContextCompat.getMainExecutor(context))
         onDispose {
-            if (providerFuture.isDone) providerFuture.get().unbindAll()
+            if (providerFuture.isDone) runCatching { providerFuture.get().unbindAll() }
+            camera = null
+            torchOn = false
         }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { executor.shutdown() }
     }
 
     Box(modifier = modifier) {
@@ -63,9 +89,7 @@ fun CameraPreview(modifier: Modifier = Modifier) {
                 previewView.apply {
                     setOnTouchListener { v, event ->
                         val point = meteringPointFactory.createPoint(event.x, event.y)
-                        camera?.cameraControl?.startFocusAndMetering(
-                            FocusMeteringAction.Builder(point).build()
-                        )
+                        camera?.cameraControl?.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
                         v.performClick()
                         true
                     }
@@ -73,12 +97,12 @@ fun CameraPreview(modifier: Modifier = Modifier) {
             },
             modifier = Modifier.fillMaxSize()
         )
-        Button(
+        FilledTonalButton(
             onClick = {
                 torchOn = !torchOn
                 camera?.cameraControl?.enableTorch(torchOn)
             },
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 16.dp)
-        ) { Text(if (torchOn) "Linterna: ON" else "Linterna: OFF") }
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp)
+        ) { Text(if (torchOn) "🔦 Luz ON" else "🔦 Luz") }
     }
 }

@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "PokeVault"
-include(":app")
+include(":app", ":core")
