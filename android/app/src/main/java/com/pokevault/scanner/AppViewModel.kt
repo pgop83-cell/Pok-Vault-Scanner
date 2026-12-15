@@ -247,7 +247,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 dao.update(existing.copy(qty = existing.qty + qty))
                 _toast.value = "¡Ya tenías ${s.card.name}! Ahora tienes ${existing.qty + qty}."
             } else {
-                dao.insert(entityFrom(s.card, s.variant, s.price, qty))
+                val cover = s.card.image ?: coverFromOtherLang(s.card) ?: findCover(s.card.name, s.card.localId)
+                dao.insert(entityFrom(s.card, s.variant, s.price, qty).copy(imageUrl = cover))
                 _toast.value = "¡${s.card.name} guardada en tu álbum!"
             }
             playChime()
@@ -287,7 +288,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     kind = CardKind.POKEMON.name, hp = 0, types = "", rarity = "", setName = "", number = "",
                     variant = Variant.NORMAL.name, qty = qty.coerceAtLeast(1), priceEur = priceEur,
                     priceSource = "Puesto a mano", priceApprox = true, priceUpdatedAt = System.currentTimeMillis(),
-                    imageUrl = null, favorite = false, createdAt = System.currentTimeMillis(),
+                    imageUrl = findCover(name.trim(), null), favorite = false, createdAt = System.currentTimeMillis(),
                 )
             )
             _toast.value = "¡${name.trim()} guardada!"
@@ -333,6 +334,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             _busy.value = null
             _toast.value = if (ok == 0) "No se pudo actualizar ningún precio (¿sin conexión?)" else "Precios actualizados: $ok"
+            if (only == null) fillMissingCovers()
         }
     }
 
@@ -361,6 +363,69 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             onSuccess = { (added, skipped) -> "Cartas añadidas: $added" + if (skipped > 0) " (ya estaban: $skipped)" else "" },
             onFailure = { "El archivo no es una copia válida de PokéVault" }
         )
+        if (result.isSuccess) fillMissingCovers()
+    }
+
+    // ---------- Carátulas ----------
+
+    /** La misma carta en el otro idioma suele tener imagen aunque esta no la tenga. */
+    private suspend fun coverFromOtherLang(card: TcgCard): String? {
+        val other = if (card.lang == "es") "en" else "es"
+        return runCatching { api.card(card.id, other)?.image }.getOrNull()
+    }
+
+    /**
+     * Busca la imagen oficial de una carta por nombre (y número si se conoce).
+     * Solo devuelve una imagen si el nombre coincide, para no poner la carta equivocada.
+     */
+    private suspend fun findCover(name: String, number: String?): String? {
+        val base = OcrParser.baseName(name).ifEmpty { name }
+        val wanted = name.lowercase()
+        val num = number?.substringBefore("/")?.takeIf { it.isNotBlank() }?.let { OcrParser.normalizeNumber(it) }
+        for (lang in listOf("en", "es")) {
+            val briefs = runCatching { api.search(base, lang) }.getOrDefault(emptyList()).filter { it.image != null }
+            if (briefs.isEmpty()) continue
+            val byNumber = num?.let { n -> briefs.filter { OcrParser.normalizeNumber(it.localId) == n } }.orEmpty()
+            val pick = byNumber.firstOrNull { it.name.lowercase() == wanted }
+                ?: byNumber.firstOrNull()
+                ?: briefs.lastOrNull { it.name.lowercase() == wanted } // la más reciente con ese nombre
+            if (pick?.image != null) return pick.image
+        }
+        return null
+    }
+
+    /** Pone carátula a las cartas del álbum que no tienen. */
+    fun fillMissingCovers() {
+        viewModelScope.launch {
+            val missing = dao.getAll().filter { it.imageUrl == null }
+            if (missing.isEmpty()) return@launch
+            var found = 0
+            missing.take(100).forEach { c ->
+                val img = if (c.tcgId != null) {
+                    runCatching { api.card(c.tcgId, "en")?.image ?: api.card(c.tcgId, "es")?.image }.getOrNull()
+                } else null
+                val cover = img ?: findCover(c.name, c.number.ifBlank { null })
+                if (cover != null) {
+                    dao.byId(c.id)?.let { fresh -> dao.update(fresh.copy(imageUrl = cover)) }
+                    found++
+                }
+            }
+            if (found > 0) _toast.value = "Carátulas añadidas: $found"
+        }
+    }
+
+    /** Busca carátula para una carta concreta (botón de la ficha). */
+    fun findCoverFor(c: CardEntity) {
+        viewModelScope.launch {
+            val img = c.tcgId?.let { id -> runCatching { api.card(id, "en")?.image ?: api.card(id, "es")?.image }.getOrNull() }
+                ?: findCover(c.name, c.number.ifBlank { null })
+            if (img != null) {
+                dao.byId(c.id)?.let { dao.update(it.copy(imageUrl = img)) }
+                _toast.value = "¡Carátula encontrada!"
+            } else {
+                _toast.value = "No he encontrado una imagen de ${c.name}"
+            }
+        }
     }
 
     // ---------- Sonido ----------

@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -177,7 +178,7 @@ private fun AlbumTile(c: CardEntity, onClick: () -> Unit, onFav: () -> Unit) {
         Modifier.clip(RoundedCornerShape(12.dp)).background(NavyLight).clickable(onClick = onClick).padding(8.dp)
     ) {
         Box {
-            val url = cardImageUrl(c.imageUrl)
+            val url = cardImageUrl(c.imageUrl, large = true)
             if (url != null) {
                 AsyncImage(
                     model = url, contentDescription = c.name, contentScale = ContentScale.Fit,
@@ -219,7 +220,19 @@ private fun CardDetailDialog(vm: AppViewModel, c: CardEntity, onClose: () -> Uni
         onDismissRequest = onClose,
         title = { Text(c.name) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                val big = cardImageUrl(c.imageUrl, large = true)
+                if (big != null) {
+                    AsyncImage(
+                        model = big, contentDescription = c.name, contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(63f / 88f).clip(RoundedCornerShape(10.dp))
+                    )
+                } else {
+                    TextButton(onClick = { vm.findCoverFor(c) }) { Text("🖼️ Buscar carátula en internet") }
+                }
                 val variantLabel = runCatching { Variant.valueOf(c.variant).label }.getOrDefault(c.variant)
                 Text(listOf(c.setName, c.number, c.rarity, variantLabel).filter { it.isNotBlank() }.joinToString(" · "))
                 if (c.hp > 0 || c.types.isNotBlank()) {
