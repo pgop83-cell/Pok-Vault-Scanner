@@ -15,6 +15,11 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "2.0.0-beta1"
+
+        // Solo procesadores de móviles reales: el APK pesa mucho menos.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     // Llave fija para que cada APK nuevo se instale encima del anterior sin desinstalar.
