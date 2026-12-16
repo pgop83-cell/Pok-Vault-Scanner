@@ -70,6 +70,7 @@ fun ScannerScreen(vm: AppViewModel) {
                 Box(Modifier.weight(1f).fillMaxWidth().background(CameraDark)) {
                     CameraPreview(analyzer = analyzer, modifier = Modifier.fillMaxSize())
                     CardGuide(live)
+                    TipBuddy(Modifier.align(Alignment.TopStart).padding(8.dp))
                 }
                 Row(
                     Modifier.fillMaxWidth().background(CardWhite).padding(12.dp),
@@ -178,4 +179,21 @@ fun ManualSearchDialog(onDismiss: () -> Unit, onSearch: (String, String) -> Unit
         confirmButton = { TextButton(onClick = { onSearch(name, number) }) { Text("Buscar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
+}
+
+/** Un Pokémon en la esquina que va dando consejos y cambia cada pocos segundos. */
+@Composable
+private fun TipBuddy(modifier: Modifier) {
+    var buddy by remember { mutableStateOf(com.pokevault.scanner.ui.Buddies.random()) }
+    var tip by remember { mutableStateOf(Buddies.scannerTips.first()) }
+    LaunchedEffect(Unit) {
+        var i = 0
+        while (true) {
+            kotlinx.coroutines.delay(7_000)
+            i = (i + 1) % Buddies.scannerTips.size
+            tip = Buddies.scannerTips[i]
+            if (i % 2 == 0) buddy = Buddies.random(buddy.dex)
+        }
+    }
+    BuddyWithBubble(buddy, tip, size = 64.dp, modifier = modifier.padding(end = 90.dp))
 }

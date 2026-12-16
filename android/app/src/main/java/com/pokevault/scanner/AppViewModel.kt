@@ -45,7 +45,7 @@ sealed interface ScanState {
 }
 
 /** Datos para la animación de celebración al guardar una carta. */
-data class Celebration(val name: String, val imageUrl: String?, val priceEur: Double, val repeated: Int)
+data class Celebration(val name: String, val imageUrl: String?, val priceEur: Double, val repeated: Int, val dexId: Int? = null)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -74,6 +74,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val busy: StateFlow<String?> = _busy.asStateFlow()
 
     private val accumulator = HintAccumulator()
+
+    init {
+        // Cartas guardadas sin imagen (p. ej. con una versión anterior): buscarles carátula.
+        fillMissingCovers()
+    }
 
     var autoScan: Boolean
         get() = prefs.getBoolean("autoScan", true)
@@ -252,11 +257,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val existing = dao.findSame(s.card.id, s.variant.name)
             if (existing != null) {
                 dao.update(existing.copy(qty = existing.qty + qty))
-                _celebrate.value = Celebration(s.card.name, existing.imageUrl, existing.priceEur, existing.qty + qty)
+                _celebrate.value = Celebration(s.card.name, existing.imageUrl, existing.priceEur, existing.qty + qty, s.card.dexId)
             } else {
                 val cover = s.card.image ?: coverFromOtherLang(s.card) ?: findCover(s.card.name, s.card.localId)
                 dao.insert(entityFrom(s.card, s.variant, s.price, qty).copy(imageUrl = cover))
-                _celebrate.value = Celebration(s.card.name, cover, s.price?.eur ?: 0.0, 0)
+                _celebrate.value = Celebration(s.card.name, cover, s.price?.eur ?: 0.0, 0, s.card.dexId)
             }
             playChime()
             closeResult()
@@ -283,6 +288,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         imageUrl = card.image,
         favorite = false,
         createdAt = System.currentTimeMillis(),
+        dexId = card.dexId,
     )
 
     /** Guarda una carta escrita a mano, sin datos de TCGdex. */
@@ -397,6 +403,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val pick = byNumber.firstOrNull { it.name.lowercase() == wanted }
                 ?: byNumber.firstOrNull()
                 ?: briefs.lastOrNull { it.name.lowercase() == wanted } // la más reciente con ese nombre
+                ?: briefs.lastOrNull { it.name.lowercase().startsWith(base.lowercase()) }
             if (pick?.image != null) return pick.image
         }
         return null

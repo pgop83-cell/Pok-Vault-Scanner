@@ -72,11 +72,10 @@ fun ResultPanel(vm: AppViewModel, state: ScanState) {
                         Modifier.fillMaxWidth().padding(top = 80.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        CircularProgressIndicator(color = Orange)
-                        Text(
-                            "Buscando ${state.hints.name ?: "tu carta"}...",
-                            color = Ink, fontSize = 18.sp, modifier = Modifier.padding(top = 16.dp)
-                        )
+                        val b = remember { Buddies.random() }
+                        BuddyGif(Buddies.assetUrl(b), 120.dp)
+                        SpeechBubble("¡Estoy buscando ${state.hints.name ?: "tu carta"}! Un momentito...")
+                        CircularProgressIndicator(color = Orange, modifier = Modifier.padding(top = 16.dp))
                     }
                 }
 
@@ -116,7 +115,8 @@ private fun SelectedCard(vm: AppViewModel, s: ScanState.Selected, onNotThis: () 
     var qty by remember(s.card.id) { mutableIntStateOf(1) }
     val card = s.card
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        Text("✨ ¡Carta encontrada!", color = Orange, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("✨ ¡Carta encontrada!", color = Orange, fontSize = 26.sp, fontWeight = FontWeight.Black)
+        card.dexId?.let { BuddyGif(Buddies.spriteUrl(it), 90.dp) }
         AsyncImage(
             model = cardImageUrl(card.image, large = true),
             contentDescription = card.name,
@@ -205,7 +205,10 @@ private fun NotFound(vm: AppViewModel, s: ScanState.NotFound) {
     var number by remember { mutableStateOf(s.hints.number ?: "") }
     var price by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("😕 ${s.message}", color = Ink, fontSize = 18.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BuddyGif(Buddies.assetUrl(Buddies.all.first { it.dex == 54 }), 80.dp)
+            SpeechBubble(s.message)
+        }
         OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(value = number, onValueChange = { number = it }, label = { Text("Número (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Button(onClick = { vm.manualSearch(name, number) }, modifier = Modifier.fillMaxWidth()) { Text("🔍 Buscar otra vez") }

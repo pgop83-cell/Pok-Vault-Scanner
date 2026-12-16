@@ -116,6 +116,7 @@ class TcgdexClient {
             cardmarketUpdated = cm?.optStringOrNull("updated"),
             tcgplayerMarket = tcgplayer,
             lang = lang,
+            dexId = o.optJSONArray("dexId")?.optInt(0)?.takeIf { it > 0 },
         )
     }
 

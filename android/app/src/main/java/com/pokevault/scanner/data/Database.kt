@@ -11,6 +11,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** Una carta del álbum. */
@@ -41,6 +43,8 @@ data class CardEntity(
     val imageUrl: String?,
     val favorite: Boolean,
     val createdAt: Long,
+    /** Número de Pokédex, para mostrar el Pokémon animado. */
+    val dexId: Int? = null,
 )
 
 @Dao
@@ -70,15 +74,22 @@ interface CardDao {
     suspend fun deleteAll()
 }
 
-@Database(entities = [CardEntity::class], version = 1, exportSchema = false)
+@Database(entities = [CardEntity::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun cards(): CardDao
 
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cards ADD COLUMN dexId INTEGER")
+            }
+        }
+
         @Volatile private var instance: AppDatabase? = null
 
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "pokevault.db")
+                .addMigrations(MIGRATION_1_2)
                 .build().also { instance = it }
         }
     }

@@ -17,8 +17,8 @@ android {
         applicationId = "com.pokevault.scanner"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "2.0.0-beta2"
+        versionCode = 3
+        versionName = "2.0.0-beta3"
 
         // Solo procesadores de móviles reales: el APK pesa mucho menos.
         ndk {
@@ -95,6 +95,7 @@ dependencies {
     ksp("androidx.room:room-compiler:$room")
 
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("io.coil-kt:coil-gif:2.7.0")
 
     testImplementation(kotlin("test"))
 }

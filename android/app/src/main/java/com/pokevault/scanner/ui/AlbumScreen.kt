@@ -82,15 +82,20 @@ fun AlbumScreen(vm: AppViewModel) {
             }
         }
 
+    val headerBuddy = remember { Buddies.random() }
+    DoodleBackground(Modifier.fillMaxSize()) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(150.dp),
-        modifier = Modifier.fillMaxSize().background(Sky).padding(horizontal = 12.dp),
+        columns = GridCells.Fixed(2),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(top = 12.dp)) {
-                Text("📒 Mi álbum", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Black)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("🧳 Mi baúl", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                    BuddyGif(Buddies.assetUrl(headerBuddy), 64.dp)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
                     Stat("🃏 Cartas", "$totalQty", Purple, Modifier.weight(1f))
                     Stat("💶 Valor total", euros(totalValue), Green, Modifier.weight(1.4f))
@@ -115,15 +120,15 @@ fun AlbumScreen(vm: AppViewModel) {
         }
         if (shown.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    if (cards.isEmpty()) "Tu álbum está vacío. ¡Escanea tu primera carta! 📸" else "Ninguna carta coincide.",
-                    color = Muted, textAlign = TextAlign.Center, fontSize = 18.sp,
-                    modifier = Modifier.fillMaxWidth().padding(32.dp)
-                )
+                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    BuddyGif(Buddies.assetUrl(Buddies.all.first()), 120.dp)
+                    SpeechBubble(if (cards.isEmpty()) "¡Tu baúl está vacío! Vamos a escanear tu primera carta 📸" else "Ninguna carta coincide. ¡Prueba otra búsqueda!")
+                }
             }
         }
         items(shown, key = { it.id }) { c -> AlbumTile(c, onClick = { open = c }, onFav = { vm.toggleFavorite(c) }) }
         item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
+    }
     }
 
     open?.let { sel ->
@@ -207,41 +212,36 @@ private fun Badges(cards: List<CardEntity>, totalQty: Int) {
 private fun AlbumTile(c: CardEntity, onClick: () -> Unit, onFav: () -> Unit) {
     Column(
         Modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(CardWhite)
-            .border(3.dp, typeColor(c.types), RoundedCornerShape(16.dp))
+            .border(4.dp, typeColor(c.types), RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
-            .padding(8.dp)
+            .padding(6.dp)
     ) {
         Box {
-            val url = cardImageUrl(c.imageUrl, large = true)
-            if (url != null) {
-                AsyncImage(
-                    model = url, contentDescription = c.name, contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(63f / 88f)
-                )
-            } else {
-                Box(
-                    Modifier.fillMaxWidth().aspectRatio(63f / 88f).clip(RoundedCornerShape(8.dp)).background(Sky),
-                    contentAlignment = Alignment.Center
-                ) { Text("🃏", fontSize = 40.sp) }
-            }
+            // Imagen oficial de la carta a tamaño grande (nunca la foto de la cámara).
+            CardImage(
+                base = c.imageUrl, dexId = c.dexId,
+                modifier = Modifier.fillMaxWidth().aspectRatio(63f / 88f).clip(RoundedCornerShape(12.dp))
+            )
             Text(
                 if (c.favorite) "⭐" else "☆",
-                fontSize = 24.sp,
+                fontSize = 28.sp,
                 color = if (c.favorite) Yellow else Ink,
-                modifier = Modifier.align(Alignment.TopEnd).clickable(onClick = onFav).padding(4.dp)
+                modifier = Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(50)).background(Color(0xCCFFFFFF)).clickable(onClick = onFav).padding(horizontal = 6.dp)
             )
             if (c.qty > 1) {
                 Text(
-                    "x${c.qty}", color = Ink, fontWeight = FontWeight.Black,
-                    modifier = Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(8.dp)).background(Yellow).padding(horizontal = 6.dp, vertical = 2.dp)
+                    "x${c.qty}", color = Ink, fontWeight = FontWeight.Black, fontSize = 18.sp,
+                    modifier = Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(10.dp)).background(Yellow).padding(horizontal = 8.dp, vertical = 2.dp)
                 )
             }
+            Text(
+                euros(c.priceEur), color = Color.White, fontWeight = FontWeight.Black, fontSize = 15.sp,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(10.dp)).background(Green).padding(horizontal = 8.dp, vertical = 3.dp)
+            )
         }
-        Text(c.name, color = Ink, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
-        Text(listOf(c.setName, c.number).filter { it.isNotBlank() }.joinToString(" · "), color = Muted, fontSize = 11.sp, maxLines = 1)
-        Text(euros(c.priceEur), color = Green, fontWeight = FontWeight.Black, fontSize = 16.sp)
+        Text(c.name, color = Ink, fontWeight = FontWeight.Black, fontSize = 15.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp, start = 2.dp))
     }
 }
 
@@ -260,13 +260,14 @@ private fun CardDetailDialog(vm: AppViewModel, c: CardEntity, onClose: () -> Uni
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
-                val big = cardImageUrl(c.imageUrl, large = true)
-                if (big != null) {
-                    AsyncImage(
-                        model = big, contentDescription = c.name, contentScale = ContentScale.Fit,
+                Box(contentAlignment = Alignment.BottomEnd) {
+                    CardImage(
+                        base = c.imageUrl, dexId = c.dexId,
                         modifier = Modifier.fillMaxWidth().aspectRatio(63f / 88f).clip(RoundedCornerShape(10.dp))
                     )
-                } else {
+                    c.dexId?.let { BuddyGif(Buddies.spriteUrl(it), 90.dp) }
+                }
+                if (c.imageUrl == null) {
                     TextButton(onClick = { vm.findCoverFor(c) }) { Text("🖼️ Buscar carátula en internet") }
                 }
                 val variantLabel = runCatching { Variant.valueOf(c.variant).label }.getOrDefault(c.variant)

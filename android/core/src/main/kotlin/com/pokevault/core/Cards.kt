@@ -36,6 +36,8 @@ data class TcgCard(
     /** Precio de mercado de TCGplayer en dólares por variante ("normal", "holofoil", "reverse-holofoil"...). */
     val tcgplayerMarket: Map<String, Double>,
     val lang: String,
+    /** Número de Pokédex nacional del Pokémon de la carta, si lo tiene. */
+    val dexId: Int? = null,
 ) {
     val printedNumber: String
         get() = if (setOfficialCount != null) "$localId/$setOfficialCount" else localId

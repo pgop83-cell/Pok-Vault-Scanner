@@ -46,11 +46,15 @@ fun SettingsScreen(vm: AppViewModel) {
     var auto by remember { mutableStateOf(vm.autoScan) }
     var parentUnlocked by remember { mutableStateOf(false) }
 
+    DoodleBackground(Modifier.fillMaxSize()) {
     Column(
-        Modifier.fillMaxSize().background(Sky).verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("⚙️ Ajustes", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Black)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("⚙️ Ajustes", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+            BuddyGif(Buddies.assetUrl(remember { Buddies.random() }), 64.dp)
+        }
         Section {
             ToggleRow("🔊 Sonido al guardar", sound) { sound = it; vm.sound = it }
             ToggleRow("⚡ Captura automática al leer la carta", auto) { auto = it; vm.autoScan = it }
@@ -68,6 +72,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 "Pokémon es una marca de Nintendo, Creatures y GAME FREAK. App no oficial.",
             color = Muted, fontSize = 12.sp
         )
+    }
     }
 }
 

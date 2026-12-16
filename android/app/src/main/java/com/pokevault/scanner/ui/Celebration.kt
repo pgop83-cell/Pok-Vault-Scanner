@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -71,7 +72,7 @@ private fun CelebrationContent(c: Celebration, onDone: () -> Unit) {
     LaunchedEffect(c) {
         launch { pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)) }
         launch { fall.animateTo(1f, tween(durationMillis = 2600, easing = LinearEasing)) }
-        delay(3000)
+        delay(4500)
         onDone()
     }
 
@@ -91,29 +92,30 @@ private fun CelebrationContent(c: Celebration, onDone: () -> Unit) {
                 }
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.scale(pop.value).padding(24.dp)) {
+        val buddy = remember(c) { Buddies.random(c.dexId) }
+        val thanks = remember(c) { Buddies.thanks.random() }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.scale(pop.value).padding(20.dp)) {
             Text(
                 if (c.repeated > 0) "¡Otra más! 🎉" else "¡Nueva carta! 🎉",
                 color = Ink, fontSize = 34.sp, fontWeight = FontWeight.Black
             )
-            if (c.imageUrl != null) {
-                AsyncImage(
-                    model = cardImageUrl(c.imageUrl, large = true),
-                    contentDescription = c.name,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.padding(vertical = 14.dp).width(230.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(12.dp))
+            Box(contentAlignment = Alignment.BottomEnd) {
+                CardImage(
+                    base = c.imageUrl, dexId = c.dexId,
+                    modifier = Modifier.padding(vertical = 12.dp).width(210.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(12.dp))
                 )
-            } else {
-                Text("🃏", fontSize = 120.sp, modifier = Modifier.padding(vertical = 14.dp))
+                // El Pokémon de la carta, animado, saltando delante.
+                c.dexId?.let { BuddyGif(Buddies.spriteUrl(it), 110.dp, Modifier.offset(x = 40.dp, y = 10.dp)) }
             }
             Text(c.name, color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
             Text(
-                if (c.repeated > 0) "Ya tienes ${c.repeated}" else "Guardada en tu álbum",
+                if (c.repeated > 0) "Ya tienes ${c.repeated}" else "¡Se une a tu baúl!",
                 color = Muted, fontSize = 16.sp
             )
             if (c.priceEur > 0) {
                 Text(euros(c.priceEur), color = Green, fontSize = 30.sp, fontWeight = FontWeight.Black)
             }
+            BuddyWithBubble(buddy, thanks, size = 96.dp, modifier = Modifier.padding(top = 12.dp))
         }
     }
 }

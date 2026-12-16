@@ -30,6 +30,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pokevault.scanner.ui.AlbumScreen
 import com.pokevault.scanner.ui.CardWhite
 import com.pokevault.scanner.ui.CelebrationOverlay
+import com.pokevault.scanner.ui.PeekabooBuddy
 import com.pokevault.scanner.ui.Ink
 import com.pokevault.scanner.ui.Sky
 import com.pokevault.scanner.ui.ScannerScreen
@@ -59,7 +60,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val tabs = listOf("📷" to "Escáner", "📒" to "Mi álbum", "⚙️" to "Ajustes")
+private val tabs = listOf("📷" to "Escáner", "🧳" to "Mi baúl", "⚙️" to "Ajustes")
 
 @Composable
 fun PokeVaultApp(vm: AppViewModel = viewModel()) {
@@ -96,6 +97,8 @@ fun PokeVaultApp(vm: AppViewModel = viewModel()) {
                 1 -> AlbumScreen(vm)
                 else -> SettingsScreen(vm)
             }
+            // De vez en cuando aparece un Pokémon con una frase (no en la cámara, para no tapar botones).
+            PeekabooBuddy(enabled = tab != 0)
             CelebrationOverlay(vm)
         }
     }
