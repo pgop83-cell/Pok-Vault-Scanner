@@ -20,6 +20,10 @@ import com.pokevault.core.Variant
 import com.pokevault.scanner.data.AppDatabase
 import com.pokevault.scanner.data.Backup
 import com.pokevault.scanner.data.CardEntity
+import com.pokevault.scanner.data.ValueSnapshot
+import com.pokevault.scanner.data.WishEntity
+import com.pokevault.scanner.net.SetDetail
+import com.pokevault.scanner.net.SetInfo
 import com.pokevault.scanner.net.TcgdexClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,11 +54,28 @@ data class Celebration(val name: String, val imageUrl: String?, val priceEur: Do
 class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val dao = AppDatabase.get(app).cards()
+    private val extra = AppDatabase.get(app).extra()
     private val api = TcgdexClient()
     private val prefs = app.getSharedPreferences("pokevault", Context.MODE_PRIVATE)
 
     val cards: StateFlow<List<CardEntity>> =
         dao.observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val wishlist: StateFlow<List<WishEntity>> =
+        extra.observeWishlist().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val history: StateFlow<List<ValueSnapshot>> =
+        extra.observeHistory().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _sets = MutableStateFlow<List<SetInfo>?>(null)
+    /** Colecciones de TCGdex; null mientras cargan. */
+    val sets: StateFlow<List<SetInfo>?> = _sets.asStateFlow()
+
+    private val _setsError = MutableStateFlow(false)
+    val setsError: StateFlow<Boolean> = _setsError.asStateFlow()
+
+    private val _setDetail = MutableStateFlow<SetDetail?>(null)
+    val setDetail: StateFlow<SetDetail?> = _setDetail.asStateFlow()
 
     private val _scan = MutableStateFlow<ScanState>(ScanState.Idle)
     val scan: StateFlow<ScanState> = _scan.asStateFlow()
@@ -263,6 +284,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 dao.insert(entityFrom(s.card, s.variant, s.price, qty).copy(imageUrl = cover))
                 _celebrate.value = Celebration(s.card.name, cover, s.price?.eur ?: 0.0, 0, s.card.dexId)
             }
+            extra.removeWish(s.card.id)
+            snapshotValue()
             playChime()
             closeResult()
         }
@@ -348,8 +371,93 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             _busy.value = null
             _toast.value = if (ok == 0) "No se pudo actualizar ningún precio (¿sin conexión?)" else "Precios actualizados: $ok"
+            snapshotValue()
             if (only == null) fillMissingCovers()
         }
+    }
+
+    // ---------- Colecciones ----------
+
+    private var setsLang = "es"
+
+    fun loadSets(force: Boolean = false) {
+        if (_sets.value != null && !force) return
+        _setsError.value = false
+        viewModelScope.launch {
+            var list: List<SetInfo> = emptyList()
+            for (lang in langs) {
+                list = runCatching { api.sets(lang) }.getOrDefault(emptyList())
+                if (list.isNotEmpty()) { setsLang = lang; break }
+            }
+            if (list.isEmpty()) _setsError.value = true else _sets.value = list
+        }
+    }
+
+    fun openSet(id: String?) {
+        _setDetail.value = null
+        if (id == null) return
+        viewModelScope.launch {
+            _setDetail.value = runCatching { api.set(id, setsLang) }.getOrNull()
+                ?: runCatching { api.set(id, if (setsLang == "es") "en" else "es") }.getOrNull()
+            if (_setDetail.value == null) _toast.value = "No se pudo abrir la colección (¿sin conexión?)"
+        }
+    }
+
+    /** Id de colección a partir del id de carta ("sv03.5-025" -> "sv03.5"). */
+    fun setIdOf(tcgId: String): String = tcgId.substringBeforeLast('-')
+
+    /** Añade al baúl una carta tocada en una colección. */
+    fun addFromSet(brief: TcgBrief) {
+        viewModelScope.launch {
+            val lang = setsLang
+            val card = runCatching { api.card(brief.id, lang) }.getOrNull()
+            if (card == null) {
+                _toast.value = "No se pudo cargar la carta (¿sin conexión?)"
+                return@launch
+            }
+            val v = Pricing.defaultVariant(card)
+            val price = Pricing.priceFor(card, v)
+            val existing = dao.findSame(card.id, v.name)
+            if (existing != null) {
+                dao.update(existing.copy(qty = existing.qty + 1))
+                _celebrate.value = Celebration(card.name, existing.imageUrl, existing.priceEur, existing.qty + 1, card.dexId)
+            } else {
+                val cover = card.image ?: coverFromOtherLang(card) ?: brief.image
+                dao.insert(entityFrom(card, v, price, 1).copy(imageUrl = cover))
+                _celebrate.value = Celebration(card.name, cover, price?.eur ?: 0.0, 0, card.dexId)
+            }
+            extra.removeWish(card.id)
+            snapshotValue()
+            playChime()
+        }
+    }
+
+    fun toggleWish(brief: TcgBrief, setName: String) {
+        viewModelScope.launch {
+            if (wishlist.value.any { it.tcgId == brief.id }) {
+                extra.removeWish(brief.id)
+                _toast.value = "Quitada de tu lista de deseos"
+            } else {
+                extra.addWish(
+                    WishEntity(
+                        tcgId = brief.id, lang = setsLang, name = brief.name, imageUrl = brief.image,
+                        setName = setName, number = brief.localId, addedAt = System.currentTimeMillis()
+                    )
+                )
+                _toast.value = "💝 ¡${brief.name} añadida a tu lista de deseos!"
+            }
+        }
+    }
+
+    fun removeWish(w: WishEntity) = viewModelScope.launch { extra.removeWish(w.tcgId) }
+
+    /** Guarda el valor del baúl de hoy para la gráfica. */
+    private suspend fun snapshotValue() {
+        val all = dao.getAll()
+        val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        extra.putSnapshot(
+            ValueSnapshot(day, Pricing.round2(all.sumOf { it.priceEur * it.qty }), all.sumOf { it.qty })
+        )
     }
 
     // ---------- Copias de seguridad ----------

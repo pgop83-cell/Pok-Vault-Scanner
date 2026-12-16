@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -124,6 +125,21 @@ private fun SelectedCard(vm: AppViewModel, s: ScanState.Selected, onNotThis: () 
             modifier = Modifier.padding(top = 12.dp).width(220.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(10.dp))
         )
         Text(card.name, color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+        val album by vm.cards.collectAsState()
+        val alreadyHave = album.filter { it.tcgId == card.id }.sumOf { it.qty }
+        if (alreadyHave > 0) {
+            Text(
+                "✅ ¡Ya tienes $alreadyHave en tu baúl!",
+                color = Color.White, fontWeight = FontWeight.Black,
+                modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(Green).padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+        } else {
+            Text(
+                "🆕 ¡Es nueva para tu baúl!",
+                color = Ink, fontWeight = FontWeight.Black,
+                modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(Yellow).padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+        }
         Text(
             listOfNotNull(card.setName, card.printedNumber, card.rarity, card.hp?.let { "PS $it" }).joinToString(" · "),
             color = Muted, textAlign = TextAlign.Center

@@ -13,6 +13,24 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
+/** Colección (expansión) de cartas. */
+data class SetInfo(
+    val id: String,
+    val name: String,
+    /** URL base del logo, sin extensión. */
+    val logo: String?,
+    val symbol: String?,
+    val official: Int,
+    val total: Int,
+)
+
+data class SetDetail(
+    val info: SetInfo,
+    val releaseDate: String?,
+    val serieName: String?,
+    val cards: List<TcgBrief>,
+)
+
 /**
  * Cliente de la API gratuita de TCGdex (https://tcgdex.dev). No necesita clave.
  * Trae nombres en español e inglés y precios de Cardmarket en euros.
@@ -53,6 +71,51 @@ class TcgdexClient {
                 image = o.optStringOrNull("image"),
             )
         }.filter { it.id.isNotEmpty() }
+    }
+
+    /** Todas las colecciones, de la más nueva a la más antigua. */
+    suspend fun sets(lang: String): List<SetInfo> = withContext(Dispatchers.IO) {
+        val body = get("$base/$lang/sets")
+        if (body.isBlank() || !body.trimStart().startsWith("[")) return@withContext emptyList()
+        val arr = JSONArray(body)
+        (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { parseSetInfo(it) } }
+            .filter { it.id.isNotEmpty() }
+            .reversed()
+    }
+
+    /** Una colección con la lista de todas sus cartas. */
+    suspend fun set(id: String, lang: String): SetDetail? = withContext(Dispatchers.IO) {
+        val body = get("$base/$lang/sets/${enc(id)}")
+        if (body.isBlank() || !body.trimStart().startsWith("{")) return@withContext null
+        val o = JSONObject(body)
+        val cardsArr = o.optJSONArray("cards") ?: JSONArray()
+        val cards = (0 until cardsArr.length()).mapNotNull { i ->
+            val c = cardsArr.optJSONObject(i) ?: return@mapNotNull null
+            TcgBrief(
+                id = c.optString("id"),
+                localId = c.opt("localId")?.toString() ?: "",
+                name = c.optString("name"),
+                image = c.optStringOrNull("image"),
+            )
+        }
+        SetDetail(
+            info = parseSetInfo(o),
+            releaseDate = o.optStringOrNull("releaseDate"),
+            serieName = o.optJSONObject("serie")?.optStringOrNull("name"),
+            cards = cards,
+        )
+    }
+
+    private fun parseSetInfo(o: JSONObject): SetInfo {
+        val count = o.optJSONObject("cardCount")
+        return SetInfo(
+            id = o.optString("id"),
+            name = o.optString("name"),
+            logo = o.optStringOrNull("logo"),
+            symbol = o.optStringOrNull("symbol"),
+            official = count?.optInt("official") ?: 0,
+            total = count?.optInt("total") ?: 0,
+        )
     }
 
     /** Detalle completo de una carta, con precios. */

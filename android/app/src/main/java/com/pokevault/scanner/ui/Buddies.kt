@@ -244,6 +244,8 @@ fun CardImage(base: String?, dexId: Int?, modifier: Modifier = Modifier, large: 
             if (base != null && cardImageUrl(base, large)?.endsWith(".webp") == true) {
                 add("$base/${if (large) "high" else "low"}.png")
             }
+            // Muchas cartas en español no tienen imagen propia: probar la misma en inglés.
+            if (base != null && base.contains("/es/")) cardImageUrl(base.replace("/es/", "/en/"), large)?.let { add(it) }
             dexId?.let { add(Buddies.artworkUrl(it)) }
         }
     }

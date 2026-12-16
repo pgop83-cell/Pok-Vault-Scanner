@@ -6,6 +6,7 @@ import androidx.room.Database
 import androidx.room.Delete
 import androidx.room.Entity
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
@@ -47,6 +48,45 @@ data class CardEntity(
     val dexId: Int? = null,
 )
 
+/** Carta que el niño quiere conseguir. */
+@Entity(tableName = "wishlist")
+data class WishEntity(
+    @PrimaryKey val tcgId: String,
+    val lang: String,
+    val name: String,
+    val imageUrl: String?,
+    val setName: String,
+    val number: String,
+    val addedAt: Long,
+)
+
+/** Valor del baúl en un día, para la gráfica. */
+@Entity(tableName = "value_history")
+data class ValueSnapshot(
+    /** Día en formato yyyy-MM-dd (uno por día). */
+    @PrimaryKey val day: String,
+    val valueEur: Double,
+    val cards: Int,
+)
+
+@Dao
+interface ExtraDao {
+    @Query("SELECT * FROM wishlist ORDER BY addedAt DESC")
+    fun observeWishlist(): Flow<List<WishEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun addWish(w: WishEntity)
+
+    @Query("DELETE FROM wishlist WHERE tcgId = :tcgId")
+    suspend fun removeWish(tcgId: String)
+
+    @Query("SELECT * FROM value_history ORDER BY day ASC")
+    fun observeHistory(): Flow<List<ValueSnapshot>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putSnapshot(s: ValueSnapshot)
+}
+
 @Dao
 interface CardDao {
     @Query("SELECT * FROM cards ORDER BY createdAt DESC")
@@ -74,9 +114,10 @@ interface CardDao {
     suspend fun deleteAll()
 }
 
-@Database(entities = [CardEntity::class], version = 2, exportSchema = false)
+@Database(entities = [CardEntity::class, WishEntity::class, ValueSnapshot::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun cards(): CardDao
+    abstract fun extra(): ExtraDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -85,11 +126,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `wishlist` (`tcgId` TEXT NOT NULL, `lang` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                        "`imageUrl` TEXT, `setName` TEXT NOT NULL, `number` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, PRIMARY KEY(`tcgId`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `value_history` (`day` TEXT NOT NULL, `valueEur` REAL NOT NULL, `cards` INTEGER NOT NULL, PRIMARY KEY(`day`))"
+                )
+            }
+        }
+
         @Volatile private var instance: AppDatabase? = null
 
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "pokevault.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build().also { instance = it }
         }
     }

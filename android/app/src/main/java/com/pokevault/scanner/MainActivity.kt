@@ -30,6 +30,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pokevault.scanner.ui.AlbumScreen
 import com.pokevault.scanner.ui.CardWhite
 import com.pokevault.scanner.ui.CelebrationOverlay
+import com.pokevault.scanner.ui.CollectionsScreen
 import com.pokevault.scanner.ui.PeekabooBuddy
 import com.pokevault.scanner.ui.Ink
 import com.pokevault.scanner.ui.Sky
@@ -60,7 +61,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val tabs = listOf("📷" to "Escáner", "🧳" to "Mi baúl", "⚙️" to "Ajustes")
+private val tabs = listOf("📷" to "Escáner", "🧳" to "Mi baúl", "📚" to "Colecciones", "⚙️" to "Ajustes")
 
 @Composable
 fun PokeVaultApp(vm: AppViewModel = viewModel()) {
@@ -83,7 +84,7 @@ fun PokeVaultApp(vm: AppViewModel = viewModel()) {
                         selected = tab == i,
                         onClick = { tab = i },
                         icon = { Text(icon, fontSize = 22.sp) },
-                        label = { Text(label) },
+                        label = { Text(label, fontSize = 11.sp, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(indicatorColor = Yellow)
                     )
                 }
@@ -95,6 +96,7 @@ fun PokeVaultApp(vm: AppViewModel = viewModel()) {
                 // La cámara solo está encendida en la pestaña del escáner.
                 0 -> ScannerScreen(vm)
                 1 -> AlbumScreen(vm)
+                2 -> CollectionsScreen(vm)
                 else -> SettingsScreen(vm)
             }
             // De vez en cuando aparece un Pokémon con una frase (no en la cámara, para no tapar botones).
