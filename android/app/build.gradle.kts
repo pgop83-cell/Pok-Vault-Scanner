@@ -5,6 +5,10 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// Variable de entorno, o null si no existe o está vacía (los secretos que no están
+// configurados llegan al workflow como texto vacío).
+fun env(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "com.pokevault.scanner"
     compileSdk = 36
@@ -28,10 +32,10 @@ android {
     // sin desinstalar la app.
     signingConfigs {
         create("pokevault") {
-            storeFile = file(System.getenv("POKEVAULT_KEYSTORE") ?: "../pokevault-sideload.keystore")
-            storePassword = System.getenv("POKEVAULT_KEYSTORE_PASSWORD") ?: "pokevault"
-            keyAlias = System.getenv("POKEVAULT_KEY_ALIAS") ?: "pokevault"
-            keyPassword = System.getenv("POKEVAULT_KEY_PASSWORD") ?: "pokevault"
+            storeFile = file(env("POKEVAULT_KEYSTORE") ?: "../pokevault-sideload.keystore")
+            storePassword = env("POKEVAULT_KEYSTORE_PASSWORD") ?: "pokevault"
+            keyAlias = env("POKEVAULT_KEY_ALIAS") ?: "pokevault"
+            keyPassword = env("POKEVAULT_KEY_PASSWORD") ?: "pokevault"
         }
     }
 
