@@ -13,6 +13,13 @@ En cada pull request el APK también queda como artefacto de la ejecución de "A
 ## Compilar a mano
 ```
 cd android
-./gradlew assembleDebug
+./gradlew assembleRelease
 ```
 Requiere JDK 17 y el SDK de Android (Android Studio lo instala).
+
+## Firma
+El APK se firma con la llave propia de PokeVault (`CN=PokeVault`), no con la de depuración de Android,
+para que Play Protect no lo marque como app desconocida. Si están los secretos
+`POKEVAULT_KEYSTORE_BASE64`, `POKEVAULT_KEYSTORE_PASSWORD`, `POKEVAULT_KEY_ALIAS` y `POKEVAULT_KEY_PASSWORD`
+se usan; si no, `android/pokevault-sideload.keystore` (contraseña y alias `pokevault`).
+No cambies de llave: el móvil solo acepta actualizaciones firmadas con la misma.

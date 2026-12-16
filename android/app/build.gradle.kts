@@ -7,12 +7,12 @@ plugins {
 
 android {
     namespace = "com.pokevault.scanner"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.pokevault.scanner"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 2
         versionName = "2.0.0-beta2"
 
@@ -22,19 +22,26 @@ android {
         }
     }
 
-    // Llave fija para que cada APK nuevo se instale encima del anterior sin desinstalar.
-    // Es una llave de depuración pública (contraseña "android"), solo para instalar a mano.
+    // Llave propia de PokeVault (CN=PokeVault). Si existen las variables POKEVAULT_KEYSTORE*
+    // (secretos de GitHub) se usan; si no, la llave de android/pokevault-sideload.keystore.
+    // Hay que firmar siempre con la misma llave para que el móvil acepte las actualizaciones
+    // sin desinstalar la app.
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        create("pokevault") {
+            storeFile = file(System.getenv("POKEVAULT_KEYSTORE") ?: "../pokevault-sideload.keystore")
+            storePassword = System.getenv("POKEVAULT_KEYSTORE_PASSWORD") ?: "pokevault"
+            keyAlias = System.getenv("POKEVAULT_KEY_ALIAS") ?: "pokevault"
+            keyPassword = System.getenv("POKEVAULT_KEY_PASSWORD") ?: "pokevault"
         }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("pokevault")
+        }
         release {
+            // APK normal (no de depuración): Play Protect desconfía de los APK "debuggable".
+            signingConfig = signingConfigs.getByName("pokevault")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }

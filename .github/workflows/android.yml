@@ -29,10 +29,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Pruebas de lectura de cartas
         run: ./gradlew --no-daemon :core:test
+      - name: Llave de firma (secretos, si están configurados)
+        env:
+          KEYSTORE_B64: ${{ secrets.POKEVAULT_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/pokevault.keystore"
+            echo "POKEVAULT_KEYSTORE=$RUNNER_TEMP/pokevault.keystore" >> "$GITHUB_ENV"
+          fi
       - name: Compilar APK
-        run: ./gradlew --no-daemon assembleDebug
+        env:
+          POKEVAULT_KEYSTORE_PASSWORD: ${{ secrets.POKEVAULT_KEYSTORE_PASSWORD }}
+          POKEVAULT_KEY_ALIAS: ${{ secrets.POKEVAULT_KEY_ALIAS }}
+          POKEVAULT_KEY_PASSWORD: ${{ secrets.POKEVAULT_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
       - name: Renombrar APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk PokeVault.apk
+        run: cp app/build/outputs/apk/release/app-release.apk PokeVault.apk
       - uses: actions/upload-artifact@v4
         with:
           name: PokeVault-apk
