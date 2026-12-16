@@ -72,7 +72,7 @@ private fun CelebrationContent(c: Celebration, onDone: () -> Unit) {
     LaunchedEffect(c) {
         launch { pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)) }
         launch { fall.animateTo(1f, tween(durationMillis = 2600, easing = LinearEasing)) }
-        delay(4500)
+        delay(5500)
         onDone()
     }
 
@@ -92,17 +92,16 @@ private fun CelebrationContent(c: Celebration, onDone: () -> Unit) {
                 }
             }
         }
-        val buddy = remember(c) { Buddies.random(c.dexId) }
-        val thanks = remember(c) { Buddies.thanks.random() }
+        val thanksClip = remember(c) { ThanksClips.next() }
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.scale(pop.value).padding(20.dp)) {
             Text(
                 if (c.repeated > 0) "¡Otra más! 🎉" else "¡Nueva carta! 🎉",
-                color = Ink, fontSize = 34.sp, fontWeight = FontWeight.Black
+                color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Black
             )
             Box(contentAlignment = Alignment.BottomEnd) {
                 CardImage(
                     base = c.imageUrl, dexId = c.dexId,
-                    modifier = Modifier.padding(vertical = 12.dp).width(210.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(12.dp))
+                    modifier = Modifier.padding(vertical = 8.dp).width(170.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(12.dp))
                 )
                 // El Pokémon de la carta, animado, saltando delante.
                 c.dexId?.let { BuddyGif(Buddies.spriteUrl(it), 110.dp, Modifier.offset(x = 40.dp, y = 10.dp)) }
@@ -115,7 +114,13 @@ private fun CelebrationContent(c: Celebration, onDone: () -> Unit) {
             if (c.priceEur > 0) {
                 Text(euros(c.priceEur), color = Green, fontSize = 30.sp, fontWeight = FontWeight.Black)
             }
-            BuddyWithBubble(buddy, thanks, size = 96.dp, modifier = Modifier.padding(top = 12.dp))
+            // Animación de "¡Gracias por escanear!" (una distinta cada vez).
+            AsyncImage(
+                model = thanksClip,
+                contentDescription = "¡Gracias por escanear!",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.padding(top = 10.dp).width(300.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp))
+            )
         }
     }
 }

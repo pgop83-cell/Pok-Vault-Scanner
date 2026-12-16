@@ -98,6 +98,25 @@ object Buddies {
     )
 }
 
+/**
+ * Animaciones de "¡Gracias por escanear!" que hizo Pablo (assets/thanks, WebP animado).
+ * Se reparten como una baraja: no se repite ninguna hasta que han salido todas.
+ */
+object ThanksClips {
+    private const val COUNT = 11
+    private val bag = mutableListOf<Int>()
+    private var last = -1
+
+    fun next(): String {
+        if (bag.isEmpty()) {
+            bag.addAll((1..COUNT).shuffled())
+            if (bag.first() == last && bag.size > 1) bag.add(bag.removeAt(0))
+        }
+        last = bag.removeAt(0)
+        return "file:///android_asset/thanks/thanks_$last.webp"
+    }
+}
+
 /** Un Pokémon animado. */
 @Composable
 fun BuddyGif(url: String, size: Dp, modifier: Modifier = Modifier) {
