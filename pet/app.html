@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mascota · PokéVault</title>
+  <!-- Página de la mascota para el APK nativo (se carga en un WebView) -->
+  <style>
+    :root {
+      --bg: #0b132b; --surface: #16213e; --surface-2: #1f2e54; --border: #3a506b;
+      --text: #ffffff; --muted: #cbd5e1; --yellow: #ffcb05; --yellow-dark: #b45309;
+      --blue: #3b82f6; --red: #ff595e; --green: #06d6a0; --purple: #9b5de5; --radius: 22px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: "Nunito", "Segoe UI", Roboto, system-ui, sans-serif;
+      background: radial-gradient(circle at top right, #1e3a8a 0%, var(--bg) 55%);
+      color: var(--text); min-height: 100dvh; padding: 12px 12px 24px;
+    }
+    .card-box { background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; box-shadow: 0 8px 20px rgba(2, 6, 23, 0.35); }
+    button { appearance: none; border: none; border-radius: 16px; padding: 13px 14px; font-size: 0.94rem; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; user-select: none; font-family: inherit; }
+    .btn-primary { background: var(--yellow); color: #0f172a; box-shadow: 0 4px 0 var(--yellow-dark); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border: 2px solid var(--border); }
+    .btn-magic { background: linear-gradient(135deg, var(--purple), var(--blue)); color: #fff; }
+    .btn-danger { background: rgba(255, 89, 94, 0.18); color: #fecaca; border: 2px solid var(--red); }
+    input { width: 100%; padding: 12px; border-radius: 14px; border: 2px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 1rem; font-weight: 800; font-family: inherit; }
+    .hidden { display: none !important; }
+    .celebration-toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%) translateY(-20px); background: linear-gradient(135deg, #ffcb05, #ff9f1c); color: #0f172a; font-weight: 900; padding: 12px 20px; border-radius: 999px; box-shadow: 0 10px 25px rgba(0,0,0,0.45); opacity: 0; pointer-events: none; transition: all 0.3s ease; z-index: 60; text-align: center; width: max-content; max-width: 92vw; }
+    .celebration-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+  <link rel="stylesheet" href="./pet.css" />
+</head>
+<body>
+  <div class="celebration-toast" id="celebrationToast"></div>
+  <section id="tab-pet" class="tab-panel active"></section>
+  <script>
+    function showCelebrationToast(msg) {
+      const t = document.getElementById('celebrationToast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+    }
+  </script>
+  <script src="./pet.js"></script>
+</body>
+</html>

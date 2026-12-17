@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'pokevault-cache-';
-const CACHE_NAME = 'pokevault-cache-v1.5.3';
+const CACHE_NAME = 'pokevault-cache-v1.6.0';
 const ASSETS = [
   './',
   './index.html',
@@ -35,7 +35,12 @@ const ASSETS = [
   './icons/type-planta.svg',
   './icons/type-psiquico.svg',
   './icons/type-rayo.svg',
-  './icons/ultraball.svg'
+  './icons/ultraball.svg',
+  './icons/nav-pet.svg',
+  './pet/pet.js',
+  './pet/pet.css',
+  './pet/dex.json',
+  './pet/mons/index.json'
 ];
 
 self.addEventListener('install', (event) => {
@@ -106,6 +111,20 @@ self.addEventListener('fetch', (event) => {
           return networkRes;
         })
         .catch(() => caches.match(event.request, { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  // Sprites de la mascota: se guardan en caché al usarlos para que funcionen sin conexión
+  if (url.pathname.includes('/pet/')) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => cached || fetch(event.request).then((netRes) => {
+        if (netRes && netRes.ok) {
+          const copy = netRes.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return netRes;
+      }))
     );
     return;
   }
