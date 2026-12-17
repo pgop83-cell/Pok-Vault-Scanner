@@ -1,4 +1,9 @@
-# PokéVault Scanner (`v1.5.3` - Motor Visual Integrado + IA Visual de Google Opcional)
+# PokéVault Scanner (`v1.5.4` - Selección automática de la carta escaneada)
+
+## Novedades en `v1.5.4`
+- **La app elige sola la carta escaneada:** además del nombre y los PS, lee el número de colección de la parte de abajo (ej. `025/198`) y compara la ilustración con las cartas candidatas.
+- **Opciones solo cuando hay dudas:** si la coincidencia es clara, la carta se rellena directamente y la lista queda oculta tras el botón "¿No es esta?". Si hay varias muy parecidas, se muestra la lista con la más probable marcada.
+- **Funciona aunque no se lea el nombre:** con el número y el total de la colección se busca la carta igualmente.
 
 ## Novedades en `v1.5.3`
 - **Eliminado el enlace externo a la app Google Lens:** Todo ocurre dentro de la propia aplicación sin pedirte instalar nada externo.
