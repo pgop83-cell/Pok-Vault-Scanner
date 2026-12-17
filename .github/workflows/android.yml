@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - "android/**"
+      - "pet/**"
       - ".github/workflows/android.yml"
   pull_request:
     paths:
       - "android/**"
+      - "pet/**"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 

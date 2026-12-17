@@ -31,6 +31,7 @@ import com.pokevault.scanner.ui.AlbumScreen
 import com.pokevault.scanner.ui.CardWhite
 import com.pokevault.scanner.ui.CelebrationOverlay
 import com.pokevault.scanner.ui.CollectionsScreen
+import com.pokevault.scanner.ui.PetScreen
 import com.pokevault.scanner.ui.PeekabooBuddy
 import com.pokevault.scanner.ui.Ink
 import com.pokevault.scanner.ui.Sky
@@ -61,7 +62,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val tabs = listOf("📷" to "Escáner", "🧳" to "Mi baúl", "📚" to "Colecciones", "⚙️" to "Ajustes")
+private val tabs = listOf("📷" to "Escáner", "🧳" to "Mi baúl", "📚" to "Colecciones", "🥚" to "Mascota", "⚙️" to "Ajustes")
 
 @Composable
 fun PokeVaultApp(vm: AppViewModel = viewModel()) {
@@ -97,10 +98,11 @@ fun PokeVaultApp(vm: AppViewModel = viewModel()) {
                 0 -> ScannerScreen(vm)
                 1 -> AlbumScreen(vm)
                 2 -> CollectionsScreen(vm)
+                3 -> PetScreen()
                 else -> SettingsScreen(vm)
             }
-            // De vez en cuando aparece un Pokémon con una frase (no en la cámara, para no tapar botones).
-            PeekabooBuddy(enabled = tab != 0)
+            // De vez en cuando aparece un Pokémon con una frase (no en la cámara ni en la mascota).
+            PeekabooBuddy(enabled = tab != 0 && tab != 3)
             CelebrationOverlay(vm)
         }
     }

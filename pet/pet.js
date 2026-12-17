@@ -16,6 +16,72 @@
 (() => {
   'use strict';
 
+  // carpeta de este script (sirve igual en la web y dentro del APK)
+  const BASE = new URL('.', (document.currentScript && document.currentScript.src) || location.href);
+  const asset = (p) => new URL(p, BASE).href;
+
+  const PET_HTML = `
+<div class="card-box pet-card">
+  <div class="pet-header">
+    <div id="petName" class="pet-name">Mascota</div>
+    <div class="pet-header-right">
+      <span id="petLevel" class="pet-chip"></span>
+      <span id="petStreak" class="pet-chip">🔥 0</span>
+    </div>
+  </div>
+  <div class="pet-stage">
+    <canvas id="petCanvas" width="720" height="720" aria-label="Tu mascota"></canvas>
+    <div id="petBanner" class="pet-banner"></div>
+    <div id="petStarter" class="pet-starter">
+      <div class="pet-starter-title">¡Elige tu primer compañero!</div>
+      <div id="petStarterChoices" class="pet-starter-choices"></div>
+    </div>
+    <div id="petDialog" class="pet-dialog">
+      <div class="pet-dialog-box">
+        <p id="petDialogText"></p>
+        <div id="petDialogButtons" class="pet-dialog-buttons"></div>
+      </div>
+    </div>
+  </div>
+  <div class="pet-bars">
+    <div class="pet-bar"><span>🍖 Comida</span><div class="pet-bar-track"><div id="barFood" class="pet-bar-fill"></div></div></div>
+    <div class="pet-bar"><span>😊 Alegría</span><div class="pet-bar-track"><div id="barJoy" class="pet-bar-fill"></div></div></div>
+    <div class="pet-bar"><span>⚡ Energía</span><div class="pet-bar-track"><div id="barEnergy" class="pet-bar-fill"></div></div></div>
+    <div class="pet-bar"><span>🫧 Limpieza</span><div class="pet-bar-track"><div id="barHyg" class="pet-bar-fill"></div></div></div>
+    <div id="petStats" class="pet-bond-row"><span id="petBond"></span></div>
+  </div>
+  <div id="petBerryPick" class="pet-berry-pick">
+    <button type="button" data-berry="0">🍓<span>Roja</span></button>
+    <button type="button" data-berry="1">🫐<span>Azul</span></button>
+    <button type="button" data-berry="2">🍏<span>Verde</span></button>
+  </div>
+  <div id="petActions" class="pet-actions">
+    <button type="button" data-act="berry">🍓<span>Baya</span></button>
+    <button type="button" data-act="candy">🍬<span>Chuche</span></button>
+    <button type="button" data-act="play">⚽<span>Jugar</span></button>
+    <button type="button" data-act="train">🥊<span>Entrenar</span></button>
+    <button type="button" data-act="bath">🫧<span>Baño</span></button>
+    <button type="button" data-act="sleep">🌙<span>Dormir</span></button>
+  </div>
+  <p class="pet-hint">Tócalo para acariciarlo · Mantén pulsado para liberarlo · Cada carta que guardes en el álbum le alegra</p>
+</div>
+<div class="card-box">
+  <div class="pet-subtabs">
+    <button type="button" class="pet-subtab" data-panel="petPanelFicha">📋 Ficha</button>
+    <button type="button" class="pet-subtab" data-panel="petPanelDex">📖 Pokédex</button>
+    <button type="button" class="pet-subtab" data-panel="petPanelMedals">🏅 Medallas</button>
+  </div>
+  <div id="petPanelFicha" class="pet-panel"></div>
+  <div id="petPanelDex" class="pet-panel"></div>
+  <div id="petPanelMedals" class="pet-panel"></div>
+</div>
+<p class="pet-credits">
+  Basado en <a href="https://github.com/socquique/TamaPoke" target="_blank" rel="noopener">TamaPoke</a> de Quique Tortosa (CC BY-NC-SA 4.0) ·
+  Sprites de <a href="https://github.com/PMDCollab/SpriteCollab" target="_blank" rel="noopener">PMD SpriteCollab</a> (CC BY-NC 4.0) ·
+  Pokémon © Nintendo / Game Freak. Uso personal, no comercial.
+</p>
+`;
+
   // ---------- constantes (pet.h) ----------
   const STORE_KEY = 'pokevault_pet_v1';
   const TICK_MS = 60000;               // 1 tick = 1 minuto real
@@ -638,7 +704,7 @@
     const img = new Image();
     const entry = { img, meta, ready: false };
     img.onload = () => { entry.ready = true; };
-    img.src = `./pet/mons/${String(n).padStart(3, '0')}${key.endsWith('s') ? 's' : ''}.png`;
+    img.src = asset(`mons/${String(n).padStart(3, '0')}${key.endsWith('s') ? 's' : ''}.png`);
     sprites.set(key, entry);
     return entry;
   }
@@ -1355,12 +1421,25 @@
     }
   }
 
+  // APK nativo: cartas guardadas desde el escáner nativo mientras la mascota no se veía
+  function consumeNativeCards() {
+    try {
+      const bridge = window.PokeVaultNative;
+      if (!bridge || typeof bridge.takeSavedCards !== 'function') return;
+      const names = JSON.parse(bridge.takeSavedCards() || '[]');
+      names.forEach((name) => onCardSaved({ name }));
+      if (names.length) refreshUi();
+    } catch (_) {}
+  }
+
   async function init() {
-    if (!$('tab-pet')) return;
+    const host = $('tab-pet');
+    if (!host) return;
+    if (!host.children.length) host.innerHTML = PET_HTML;
     try {
       const [dex, idx] = await Promise.all([
-        fetch('./pet/dex.json').then((r) => r.json()),
-        fetch('./pet/mons/index.json').then((r) => r.json())
+        fetch(asset('dex.json')).then((r) => r.json()),
+        fetch(asset('mons/index.json')).then((r) => r.json())
       ]);
       DEX = [null];
       dex.forEach((r) => DEX.push({
@@ -1375,13 +1454,14 @@
     }
     if (!load()) newEgg();
     catchUp();
+    consumeNativeCards();
     if (!isEgg()) preloadSprite(S.speciesId, S.shiny);
     bindUi();
     refreshUi();
 
     setInterval(() => { if (document.visibilityState === 'visible') catchUp(); }, 1000);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') catchUp();
+      if (document.visibilityState === 'visible') { catchUp(); consumeNativeCards(); }
       else save();
     });
     const panel = $('tab-pet');

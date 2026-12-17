@@ -17,8 +17,8 @@ android {
         applicationId = "com.pokevault.scanner"
         minSdk = 24
         targetSdk = 36
-        versionCode = 5
-        versionName = "2.0.0-beta5"
+        versionCode = 6
+        versionName = "2.0.0-beta6"
 
         // Solo procesadores de móviles reales: el APK pesa mucho menos.
         ndk {
@@ -61,7 +61,17 @@ android {
         compose = true
         buildConfig = true
     }
+    // La mascota (carpeta pet/ de la web) se copia dentro del APK como assets/pet
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/petAssets"))
 }
+
+val copyPetAssets by tasks.registering(Sync::class) {
+    from(rootDir.resolve("../pet")) {
+        exclude("LICENSE.md")
+    }
+    into(layout.buildDirectory.dir("generated/petAssets/pet"))
+}
+tasks.named("preBuild") { dependsOn(copyPetAssets) }
 
 dependencies {
     implementation(project(":core"))
@@ -96,6 +106,9 @@ dependencies {
 
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-gif:2.7.0")
+
+    // Mascota (página web incluida en el APK)
+    implementation("androidx.webkit:webkit:1.12.1")
 
     testImplementation(kotlin("test"))
 }

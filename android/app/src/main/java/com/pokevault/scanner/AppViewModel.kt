@@ -25,11 +25,15 @@ import com.pokevault.scanner.data.WishEntity
 import com.pokevault.scanner.net.SetDetail
 import com.pokevault.scanner.net.SetInfo
 import com.pokevault.scanner.net.TcgdexClient
+import com.pokevault.scanner.ui.PetBridge
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -213,6 +217,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (sorted.size == 1) {
             api.card(sorted.first().id, lastLang)?.let { return selected(h, it, emptyList()) }
         }
+        // Sin número pero con los PS leídos: mirar el detalle de las primeras candidatas y quedarse
+        // con la más reciente que coincide en PS. Se muestra ya elegida; las demás quedan en
+        // "otras versiones" por si no es esa. Así solo sale la lista cuando de verdad hay dudas.
+        if (h.hp != null) {
+            val wanted = h.name?.lowercase()
+            val pool = sorted.filter { wanted != null && it.name.lowercase() == wanted }.ifEmpty { sorted }.take(12)
+            val details = coroutineScope {
+                pool.map { b -> async { runCatching { api.card(b.id, lastLang) }.getOrNull() } }.awaitAll()
+            }.filterNotNull()
+            val best = Matching.rank(details.filter { it.hp == h.hp }, h).firstOrNull()
+            if (best != null) {
+                return selected(h, best, sorted.filter { it.id != best.id }.take(30))
+            }
+        }
         val msg = if (h.number != null) {
             "No encuentro el número ${h.number}. Toca tu carta en la lista:"
         } else {
@@ -286,6 +304,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             extra.removeWish(s.card.id)
             snapshotValue()
+            PetBridge.cardSaved(getApplication(), s.card.name)
             playChime()
             closeResult()
         }

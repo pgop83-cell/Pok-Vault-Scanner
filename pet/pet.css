@@ -81,3 +81,4 @@
 
 .pet-credits { text-align: center; font-size: 0.7rem; color: var(--muted); margin: 4px 8px 16px; }
 .pet-credits a { color: var(--yellow); }
+#tab-pet .hidden { display: none !important; }
