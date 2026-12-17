@@ -6,7 +6,7 @@
   - Bayas (cada uno tiene su favorita secreta), chuches, baño, dormir, caricias, minijuego de la pokéball y saco de entrenamiento.
   - Racha diaria, vínculo, 8 medallas, Pokédex de criados, despedida, escapada o liberación, y huevos comunes, raros y legendarios.
   - Cada carta que guardas en el álbum alegra a la mascota (y más si es de su especie).
-  - Sprites animados en alta calidad sin pérdida de color (PMD SpriteCollab), unos 5 MB en total. Créditos y licencia en [`pet/LICENSE.md`](pet/LICENSE.md).
+  - Pokémon en alta resolución (renders 3D de Pokémon HOME, unos 6 MB) con animaciones de andar, comer, dormir, saltar y golpear. Créditos y licencia en [`pet/LICENSE.md`](pet/LICENSE.md).
 - **Arreglo:** la barra del escáner ya no aparece encima de las otras pestañas.
 
 

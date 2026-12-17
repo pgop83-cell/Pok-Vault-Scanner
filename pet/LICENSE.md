@@ -13,6 +13,10 @@ https://github.com/socquique/TamaPoke
   [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) (CC BY-NC 4.0). El
   crédito por especie y autor está en su
   [tracker.json](https://github.com/PMDCollab/SpriteCollab/blob/master/tracker.json).
+- **Imágenes en alta resolución** (`pet/hd/*.webp`): renders 3D de Pokémon HOME
+  tomados del repositorio [PokeAPI/sprites](https://github.com/PokeAPI/sprites)
+  (`tools/build_pet_hd.py`). Son la imagen principal de la mascota; los sprites PMD se
+  usan solo mientras cargan.
 - **Datos de especies** (`pet/dex.json`): tomados de `dex.h` de TamaPoke (estadísticas
   base de la 1.ª generación de [PokéAPI](https://pokeapi.co)).
 

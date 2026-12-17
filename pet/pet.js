@@ -281,6 +281,7 @@
     toast(`🥚 ¡Ha nacido ${S.shiny ? '✨ ' : ''}${D(S.speciesId).name}!`);
     save();
     preloadSprite(S.speciesId, S.shiny);
+    preloadHd(S.speciesId, S.shiny);
   }
 
   function addBond(amt) {
@@ -370,6 +371,7 @@
     }
     S.speciesId = next;
     preloadSprite(next, S.shiny);
+    preloadHd(next, S.shiny);
     registerSpecies(next);
     sfx('evolve');
     vibrate([30, 50, 30, 50, 80]);
@@ -627,6 +629,7 @@
     S.lastSeen = now();
     save();
     preloadSprite(n, S.eggShiny);
+    preloadHd(n, S.eggShiny);
     refreshUi();
   }
 
@@ -733,22 +736,134 @@
     e.box = box;
     return box;
   }
-  // miniatura centrada y ajustada a un lienzo cuadrado
-  function paintThumb(canvasEl, e, silhouette) {
-    const size = canvasEl.width;
-    const x = canvasEl.getContext('2d');
-    x.imageSmoothingEnabled = false;
-    const a = e.meta.idle;
-    const b = idleBox(e);
-    const s = Math.max(1, Math.floor((size * 0.86) / Math.max(b.w, b.h)));
-    if (silhouette) x.filter = 'brightness(0) opacity(0.35)';
-    x.drawImage(e.img, b.x, a.y + b.y, b.w, b.h, (size - b.w * s) / 2, (size - b.h * s) / 2, b.w * s, b.h * s);
+  // miniatura en alta resolución centrada en un lienzo cuadrado
+  function paintThumbHd(canvasEl, n, silhouette) {
+    const e = preloadHd(n, false);
+    const paint = () => {
+      const size = canvasEl.width;
+      const x = canvasEl.getContext('2d');
+      x.clearRect(0, 0, size, size);
+      x.imageSmoothingEnabled = true;
+      x.imageSmoothingQuality = 'high';
+      const img = e.img;
+      const s = (size * 0.9) / Math.max(img.width, img.height);
+      if (silhouette) x.filter = 'brightness(0) opacity(0.35)';
+      x.drawImage(img, (size - img.width * s) / 2, (size - img.height * s) / 2, img.width * s, img.height * s);
+    };
+    if (e.ready) paint(); else e.img.addEventListener('load', paint, { once: true });
   }
 
   function spriteScale(entry) {
     const h = entry.meta.idle.h;
     return h <= 48 ? 4 : h <= 72 ? 3 : 2;
   }
+  // ---------- imágenes en alta resolución (renders de Pokémon HOME, pet/hd) ----------
+  const hdImages = new Map();
+  function preloadHd(n, shiny) {
+    if (n < 1) return null;
+    const key = spriteKey(n, shiny);
+    if (hdImages.has(key)) return hdImages.get(key);
+    const img = new Image();
+    const entry = { img, ready: false, failed: false };
+    img.onload = () => { entry.ready = true; };
+    img.onerror = () => {
+      entry.failed = true;
+      if (shiny) { const alt = preloadHd(n, false); if (alt) { entry.img = alt.img; entry.alias = alt; } }
+    };
+    img.src = asset(`hd/${String(n).padStart(3, '0')}${shiny ? 's' : ''}.webp`);
+    hdImages.set(key, entry);
+    return entry;
+  }
+  function hdReady(e) { return e && (e.ready || (e.alias && e.alias.ready)); }
+
+  // tamaño según la etapa: básico, intermedio o forma final
+  function stageOf(n) {
+    let stage = 0;
+    for (let d = 1; d <= 151; d++) {
+      if (D(d).evolvesTo === n) { stage = 1 + stageOf(d); break; }
+    }
+    return stage;
+  }
+  const stageCache = {};
+  function petHeight(n) {
+    if (stageCache[n] === undefined) stageCache[n] = stageOf(n);
+    const st = stageCache[n];
+    const final = D(n).evolvesTo === 0;
+    return st === 0 ? (final ? 150 : 118) : st === 1 ? (final ? 158 : 140) : 168;
+  }
+
+  // Dibuja la mascota en alta resolución con animaciones hechas por código.
+  // Si la imagen HD aún no ha cargado, usa el sprite animado PMD.
+  function drawPet(ctx, n, shiny, act, x, groundY, t, opts = {}) {
+    const e = preloadHd(n, shiny);
+    if (!hdReady(e)) return drawSprite(ctx, n, shiny, act, x, groundY, t, opts);
+    const img = e.ready ? e.img : e.alias.img;
+    const h0 = petHeight(n) * (opts.zoom || 1);
+    const w0 = h0 * img.width / img.height;
+    let dx = 0, dy = 0, sx = 1, sy = 1, rot = 0, flip = false, filter = opts.filter || 'none';
+    const breathe = Math.sin(t / 450);
+    switch (act) {
+      case 'walkL':
+      case 'walkR': {
+        const ph = t / 120;
+        dy = -Math.abs(Math.sin(ph)) * 7;
+        rot = Math.sin(ph) * 0.05;
+        flip = act === 'walkR';
+        break;
+      }
+      case 'sleep':
+        sy = 0.9 + breathe * 0.02; sx = 1.04 - breathe * 0.015;
+        rot = -0.08;
+        if (filter === 'none') filter = 'brightness(0.8)';
+        break;
+      case 'eat': {
+        const c = Math.abs(Math.sin(t / 90));
+        sy = 1 - c * 0.07; sx = 1 + c * 0.05;
+        break;
+      }
+      case 'hop': {
+        const ph = (t / 380) % 1;
+        dy = -Math.sin(ph * Math.PI) * 30;
+        const land = ph < 0.12 ? 1 - ph / 0.12 : ph > 0.88 ? (ph - 0.88) / 0.12 : 0;
+        sy = 1 - land * 0.1; sx = 1 + land * 0.08;
+        break;
+      }
+      case 'hurt':
+        dx = Math.sin(t / 25) * 4;
+        if (filter === 'none') filter = 'sepia(0.6) saturate(2) hue-rotate(-25deg)';
+        break;
+      case 'attack': {
+        const k = opts.swing || 0;
+        dx = k * 26; rot = k * 0.15; sx = 1 + k * 0.05;
+        flip = true;
+        break;
+      }
+      default:
+        sy = 1 + breathe * 0.025; sx = 1 - breathe * 0.012;
+    }
+    if (opts.flip !== undefined) flip = opts.flip;
+    // sombra
+    ctx.save();
+    ctx.globalAlpha = (opts.alpha ?? 1) * 0.22;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(x + dx, groundY - 2, w0 * 0.32 * (1 + dy / 120), 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    if (opts.alpha !== undefined) ctx.globalAlpha = opts.alpha;
+    if (filter !== 'none') ctx.filter = filter;
+    ctx.translate(x + dx, groundY + dy);
+    ctx.rotate(rot);
+    ctx.scale(flip ? -sx : sx, sy);
+    ctx.drawImage(img, -w0 / 2, -h0, w0, h0);
+    ctx.restore();
+    return true;
+  }
+
   // dibuja la acción `act` (con respaldo a idle) con el pie en (x, groundY)
   function drawSprite(ctx, n, shiny, act, x, groundY, t, opts = {}) {
     const e = preloadSprite(n, shiny);
@@ -970,7 +1085,7 @@
       const freq = 120 + (1 - p) * 500;
       const showOld = p < 0.85 && Math.floor(t / freq) % 2 === 0;
       const filt = `brightness(${1 + p * 4})`;
-      drawSprite(ctx, showOld ? S.prevSpeciesId : S.speciesId, S.shiny, 'idle', T.petX, GROUND + 8, t, { filter: p < 0.9 ? filt : 'none' });
+      drawPet(ctx, showOld ? S.prevSpeciesId : S.speciesId, S.shiny, 'idle', T.petX, GROUND + 8, t, { filter: p < 0.9 ? filt : 'none' });
       ctx.fillStyle = `rgba(255,255,255,${Math.max(0, p - 0.8) * 4})`;
       ctx.fillRect(0, 0, W, H);
       drawParticles(t);
@@ -987,7 +1102,7 @@
     } else if (showHeart()) {
       act = 'hop';
     }
-    drawSprite(ctx, S.speciesId, S.shiny, act, T.petX, GROUND + 8, t, { alpha, zoom });
+    drawPet(ctx, S.speciesId, S.shiny, act, T.petX, GROUND + 8, t, { alpha, zoom });
 
     if (eating()) {
       ctx.font = '26px sans-serif';
@@ -1052,7 +1167,7 @@
       T.petX += (b.x - T.petX) * 0.05;
     }
     const act = G.over ? 'hurt' : (b.x > T.petX + 4 ? 'walkR' : b.x < T.petX - 4 ? 'walkL' : 'idle');
-    drawSprite(ctx, S.speciesId, S.shiny, act, T.petX, GROUND + 8, t);
+    drawPet(ctx, S.speciesId, S.shiny, act, T.petX, GROUND + 8, t);
     drawPokeball(b.x, b.y, 18, t / 200 * Math.sign(b.vx || 1));
     if (G.hit && t - G.hit.at < 300) {
       ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 3;
@@ -1118,7 +1233,7 @@
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-26, 10, 52, 120, 18) : ctx.rect(-26, 10, 52, 120); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#e8e2d0'; ctx.fillRect(-26, 56, 52, 10);
     ctx.restore();
-    drawSprite(ctx, S.speciesId, S.shiny, swing > 0.2 ? 'attack' : 'idle', T.petX, GROUND + 8, t, { frameTime: swing > 0.2 ? (t - TR.swingAt) : undefined });
+    drawPet(ctx, S.speciesId, S.shiny, swing > 0.2 ? 'attack' : 'idle', T.petX, GROUND + 8, t, { swing, frameTime: swing > 0.2 ? (t - TR.swingAt) : undefined });
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2a2a36'; ctx.lineWidth = 5;
@@ -1336,15 +1451,13 @@
       const cell = document.createElement('div');
       cell.className = `pet-dex-cell ${reg ? 'reg' : ''}`;
       const c = document.createElement('canvas');
-      c.width = 64; c.height = 64;
+      c.width = 128; c.height = 128;
       cell.appendChild(c);
       const lbl = document.createElement('small');
       lbl.textContent = reg ? `${isShinyRegistered(n) ? '✨' : ''}${D(n).name}` : `#${String(n).padStart(3, '0')}`;
       cell.appendChild(lbl);
       grid.appendChild(cell);
-      const e = preloadSprite(n, false);
-      const paint = () => paintThumb(c, e, !reg);
-      if (e) { if (e.ready) paint(); else e.img.addEventListener('load', paint, { once: true }); }
+      paintThumbHd(c, n, !reg);
     }
   }
 
@@ -1356,16 +1469,14 @@
       b.type = 'button';
       b.className = 'pet-starter-btn';
       const c = document.createElement('canvas');
-      c.width = 96; c.height = 96;
+      c.width = 192; c.height = 192;
       b.appendChild(c);
       const s = document.createElement('span');
       s.textContent = D(n).name;
       b.appendChild(s);
       b.addEventListener('click', () => chooseStarter(n));
       box.appendChild(b);
-      const e = preloadSprite(n, false);
-      const paint = () => paintThumb(c, e, false);
-      if (e) { if (e.ready) paint(); else e.img.addEventListener('load', paint, { once: true }); }
+      paintThumbHd(c, n, false);
     });
   }
 
@@ -1409,12 +1520,23 @@
       });
     });
     renderStarter();
+    window.addEventListener('resize', fitCanvas);
+  }
+
+  // lienzo a la resolución real de la pantalla (nítido en móviles con mucha densidad)
+  function fitCanvas() {
+    if (!canvas) return;
+    const w = canvas.getBoundingClientRect().width;
+    if (!w) return;
+    const px = Math.round(w * Math.min(3, window.devicePixelRatio || 1));
+    if (canvas.width !== px) { canvas.width = px; canvas.height = px; }
   }
 
   function setActive(on) {
     if (on === T.active) return;
     T.active = on;
     if (on) {
+      requestAnimationFrame(fitCanvas);
       catchUp();
       refreshUi();
       requestAnimationFrame(frame);
@@ -1455,7 +1577,7 @@
     if (!load()) newEgg();
     catchUp();
     consumeNativeCards();
-    if (!isEgg()) preloadSprite(S.speciesId, S.shiny);
+    if (!isEgg()) { preloadSprite(S.speciesId, S.shiny); preloadHd(S.speciesId, S.shiny); }
     bindUi();
     refreshUi();
 
