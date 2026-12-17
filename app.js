@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.5.4';
+const APP_VERSION = 'v1.6.0';
 const DB_NAME = 'PokeVaultDeviceDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'cards';
@@ -1870,6 +1870,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
 
     await addCardToDB(card);
+    if (window.PokePet) window.PokePet.onCardSaved(card);
     closeScanResultModalAndResume();
     await renderAlbum();
     playCatchChime();

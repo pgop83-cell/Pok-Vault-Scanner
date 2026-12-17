@@ -1,4 +1,14 @@
-# PokéVault Scanner (`v1.5.4` - Selección automática de la carta escaneada)
+# PokéVault Scanner (`v1.6.0` - Mascota tamagotchi + selección automática de carta)
+
+## Novedades en `v1.6.0`
+- **Nueva pestaña Mascota:** un tamagotchi con los 151 Pokémon de 1.ª generación (y sus shiny), basado en [TamaPoke](https://github.com/socquique/TamaPoke) de Quique Tortosa.
+  - Nace de un huevo (la primera vez eliges Bulbasaur, Charmander o Squirtle), tiene comida, alegría, energía y limpieza, sube un nivel por hora y evoluciona si lo cuidas bien.
+  - Bayas (cada uno tiene su favorita secreta), chuches, baño, dormir, caricias, minijuego de la pokéball y saco de entrenamiento.
+  - Racha diaria, vínculo, 8 medallas, Pokédex de criados, despedida, escapada o liberación, y huevos comunes, raros y legendarios.
+  - Cada carta que guardas en el álbum alegra a la mascota (y más si es de su especie).
+  - Sprites animados en alta calidad sin pérdida de color (PMD SpriteCollab), unos 5 MB en total. Créditos y licencia en [`pet/LICENSE.md`](pet/LICENSE.md).
+- **Arreglo:** la barra del escáner ya no aparece encima de las otras pestañas.
+
 
 ## Novedades en `v1.5.4`
 - **La app elige sola la carta escaneada:** además del nombre y los PS, lee el número de colección de la parte de abajo (ej. `025/198`) y compara la ilustración con las cartas candidatas.

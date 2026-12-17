@@ -1,0 +1,83 @@
+/* PokéVault · Mascota (port de TamaPoke) */
+.pet-card { padding: 14px; }
+.pet-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.pet-name { font-size: 1.25rem; font-weight: 900; color: var(--yellow); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pet-header-right { display: flex; gap: 6px; flex-shrink: 0; }
+.pet-chip { background: var(--surface-2); border: 2px solid var(--border); border-radius: 999px; padding: 3px 10px; font-weight: 900; font-size: 0.85rem; }
+.pet-chip:empty { display: none; }
+
+.pet-stage { position: relative; width: 100%; max-width: 460px; margin: 0 auto; aspect-ratio: 1 / 1; border-radius: 20px; overflow: hidden; border: 3px solid #2a2a36; box-shadow: 0 6px 18px rgba(0,0,0,0.35); }
+#petCanvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; touch-action: manipulation; cursor: pointer; }
+
+.pet-banner { position: absolute; left: 8px; right: 8px; bottom: 8px; display: none; flex-direction: column; gap: 6px; }
+.pet-banner.show { display: flex; }
+.pet-banner button { padding: 10px; font-size: 0.95rem; font-weight: 900; animation: petPulse 1.2s ease-in-out infinite; }
+@keyframes petPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 203, 5, 0.7); } 50% { box-shadow: 0 0 0 6px rgba(255, 203, 5, 0); } }
+
+.pet-starter { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(11, 19, 43, 0.78); }
+.pet-starter.show { display: flex; }
+.pet-starter-title { font-weight: 900; font-size: 1.15rem; color: var(--yellow); text-align: center; }
+.pet-starter-choices { display: flex; gap: 10px; }
+.pet-starter-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--surface-2); border: 3px solid var(--border); border-radius: 16px; padding: 8px; color: var(--text); font-weight: 900; }
+.pet-starter-btn:hover, .pet-starter-btn:active { border-color: var(--yellow); }
+.pet-starter-btn canvas { width: 84px; height: 84px; image-rendering: pixelated; }
+
+.pet-dialog { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.5); padding: 16px; }
+.pet-dialog.show { display: flex; }
+.pet-dialog-box { background: var(--surface); border: 3px solid var(--yellow); border-radius: 18px; padding: 16px; text-align: center; font-weight: 800; }
+.pet-dialog-buttons { display: flex; gap: 8px; margin-top: 12px; }
+.pet-dialog-buttons button { flex: 1; padding: 10px; }
+
+.pet-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 12px 0 8px; }
+.pet-bar span { font-size: 0.8rem; font-weight: 900; color: var(--muted); }
+.pet-bar-track { height: 14px; background: #d8d2bd33; border: 2px solid var(--border); border-radius: 999px; overflow: hidden; margin-top: 3px; }
+.pet-bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+.pet-bar-fill.ok { background: #58b868; }
+.pet-bar-fill.warn { background: #e8a23c; }
+.pet-bar-fill.bad { background: #e8503a; animation: petBlink 1s infinite; }
+@keyframes petBlink { 50% { opacity: 0.5; } }
+.pet-bond-row { grid-column: 1 / -1; text-align: center; font-weight: 900; color: #ff8fab; font-size: 0.9rem; }
+
+.pet-actions, .pet-berry-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pet-actions button, .pet-berry-pick button {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font-size: 1.9rem; padding: 10px 4px; border-radius: 16px;
+  background: var(--surface-2); border: 3px solid var(--border); color: var(--text);
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+.pet-actions button span, .pet-berry-pick button span { font-size: 0.85rem; font-weight: 900; }
+.pet-actions button:active:not(:disabled), .pet-berry-pick button:active { transform: scale(0.94); border-color: var(--yellow); }
+.pet-actions button:disabled { opacity: 0.4; }
+.pet-berry-pick { display: none; margin-bottom: 8px; padding: 8px; border: 2px dashed var(--yellow); border-radius: 16px; }
+.pet-berry-pick.show { display: grid; }
+.pet-hint { text-align: center; color: var(--muted); font-size: 0.78rem; margin-top: 10px; font-weight: 700; }
+
+.pet-subtabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pet-subtab { padding: 10px 4px; border-radius: 14px; background: var(--surface-2); border: 2px solid var(--border); color: var(--text); font-weight: 900; font-size: 0.9rem; }
+.pet-subtab.active { border-color: var(--yellow); color: var(--yellow); }
+.pet-panel { display: none; margin-top: 12px; }
+.pet-panel.active { display: block; }
+.pet-muted { color: var(--muted); font-size: 0.85rem; font-weight: 700; margin-bottom: 8px; }
+
+.pet-ficha-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pet-ficha-grid div { background: var(--surface-2); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; }
+.pet-ficha-grid b { font-size: 0.72rem; color: var(--muted); }
+.pet-ficha-grid span { font-weight: 900; }
+.pet-rename { display: flex; gap: 8px; margin-top: 10px; }
+.pet-rename input { flex: 1; }
+.pet-rename button { width: auto; padding: 10px 14px; }
+
+.pet-dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; max-height: 420px; overflow-y: auto; }
+.pet-dex-cell { background: var(--surface-2); border-radius: 12px; padding: 4px; text-align: center; border: 2px solid transparent; }
+.pet-dex-cell.reg { border-color: var(--green); }
+.pet-dex-cell canvas { width: 56px; height: 56px; image-rendering: pixelated; }
+.pet-dex-cell small { display: block; font-size: 0.62rem; font-weight: 800; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.pet-medals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pet-medal { background: var(--surface-2); border-radius: 12px; padding: 8px 4px; text-align: center; filter: grayscale(1); opacity: 0.4; }
+.pet-medal.got { filter: none; opacity: 1; border: 2px solid var(--yellow); }
+.pet-medal span { font-size: 1.8rem; display: block; }
+.pet-medal small { font-size: 0.62rem; font-weight: 800; }
+
+.pet-credits { text-align: center; font-size: 0.7rem; color: var(--muted); margin: 4px 8px 16px; }
+.pet-credits a { color: var(--yellow); }

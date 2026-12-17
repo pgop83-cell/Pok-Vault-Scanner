@@ -4,18 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1c2541" />
-  <title>PokéVault Scanner v1.5.4</title>
+  <title>PokéVault Scanner v1.6.0</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./pet/pet.css" />
 </head>
 <body class="scanner-mode">
   <header>
     <div class="brand">
       <img src="./icons/icon-192.svg" class="pk-ico pk-ico-lg" alt="PokéVault" />
       <h1>PokéVault</h1>
-      <span class="version-badge" id="appVersionBadge">v1.5.4</span>
+      <span class="version-badge" id="appVersionBadge">v1.6.0</span>
     </div>
     <div class="vault-status" id="persistStatus">
       <img src="./icons/masterball.svg" class="pk-ico" alt="" />
@@ -174,6 +175,69 @@
       </p>
     </section>
 
+    <!-- PESTAÑA MASCOTA: tamagotchi (port de TamaPoke) -->
+    <section id="tab-pet" class="tab-panel">
+      <div class="card-box pet-card">
+        <div class="pet-header">
+          <div id="petName" class="pet-name">Mascota</div>
+          <div class="pet-header-right">
+            <span id="petLevel" class="pet-chip"></span>
+            <span id="petStreak" class="pet-chip">🔥 0</span>
+          </div>
+        </div>
+        <div class="pet-stage">
+          <canvas id="petCanvas" width="720" height="720" aria-label="Tu mascota"></canvas>
+          <div id="petBanner" class="pet-banner"></div>
+          <div id="petStarter" class="pet-starter">
+            <div class="pet-starter-title">¡Elige tu primer compañero!</div>
+            <div id="petStarterChoices" class="pet-starter-choices"></div>
+          </div>
+          <div id="petDialog" class="pet-dialog">
+            <div class="pet-dialog-box">
+              <p id="petDialogText"></p>
+              <div id="petDialogButtons" class="pet-dialog-buttons"></div>
+            </div>
+          </div>
+        </div>
+        <div class="pet-bars">
+          <div class="pet-bar"><span>🍖 Comida</span><div class="pet-bar-track"><div id="barFood" class="pet-bar-fill"></div></div></div>
+          <div class="pet-bar"><span>😊 Alegría</span><div class="pet-bar-track"><div id="barJoy" class="pet-bar-fill"></div></div></div>
+          <div class="pet-bar"><span>⚡ Energía</span><div class="pet-bar-track"><div id="barEnergy" class="pet-bar-fill"></div></div></div>
+          <div class="pet-bar"><span>🫧 Limpieza</span><div class="pet-bar-track"><div id="barHyg" class="pet-bar-fill"></div></div></div>
+          <div id="petStats" class="pet-bond-row"><span id="petBond"></span></div>
+        </div>
+        <div id="petBerryPick" class="pet-berry-pick">
+          <button type="button" data-berry="0">🍓<span>Roja</span></button>
+          <button type="button" data-berry="1">🫐<span>Azul</span></button>
+          <button type="button" data-berry="2">🍏<span>Verde</span></button>
+        </div>
+        <div id="petActions" class="pet-actions">
+          <button type="button" data-act="berry">🍓<span>Baya</span></button>
+          <button type="button" data-act="candy">🍬<span>Chuche</span></button>
+          <button type="button" data-act="play">⚽<span>Jugar</span></button>
+          <button type="button" data-act="train">🥊<span>Entrenar</span></button>
+          <button type="button" data-act="bath">🫧<span>Baño</span></button>
+          <button type="button" data-act="sleep">🌙<span>Dormir</span></button>
+        </div>
+        <p class="pet-hint">Tócalo para acariciarlo · Mantén pulsado para liberarlo · Cada carta que guardes en el álbum le alegra</p>
+      </div>
+      <div class="card-box">
+        <div class="pet-subtabs">
+          <button type="button" class="pet-subtab" data-panel="petPanelFicha">📋 Ficha</button>
+          <button type="button" class="pet-subtab" data-panel="petPanelDex">📖 Pokédex</button>
+          <button type="button" class="pet-subtab" data-panel="petPanelMedals">🏅 Medallas</button>
+        </div>
+        <div id="petPanelFicha" class="pet-panel"></div>
+        <div id="petPanelDex" class="pet-panel"></div>
+        <div id="petPanelMedals" class="pet-panel"></div>
+      </div>
+      <p class="pet-credits">
+        Basado en <a href="https://github.com/socquique/TamaPoke" target="_blank" rel="noopener">TamaPoke</a> de Quique Tortosa (CC BY-NC-SA 4.0) ·
+        Sprites de <a href="https://github.com/PMDCollab/SpriteCollab" target="_blank" rel="noopener">PMD SpriteCollab</a> (CC BY-NC 4.0) ·
+        Pokémon © Nintendo / Game Freak. Uso personal, no comercial.
+      </p>
+    </section>
+
     <!-- PESTAÑA 3: AJUSTES Y ZONA ADULTOS -->
     <section id="tab-settings" class="tab-panel">
       <div class="card-box">
@@ -244,7 +308,7 @@
       </div>
 
       <div class="card-box" style="text-align:center; font-size:0.84rem; color:var(--muted); font-weight:700;">
-        PokéVault Scanner · Edición Entrenador · <strong style="color:var(--yellow);">v1.5.4</strong>
+        PokéVault Scanner · Edición Entrenador · <strong style="color:var(--yellow);">v1.6.0</strong>
       </div>
     </section>
   </main>
@@ -257,6 +321,10 @@
     <button type="button" class="nav-btn" data-tab="tab-album">
       <img src="./icons/nav-album.svg" class="pk-ico" alt="" />
       <span>Mi Álbum</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="tab-pet">
+      <img src="./icons/nav-pet.svg" class="pk-ico" alt="" />
+      <span>Mascota</span>
     </button>
     <button type="button" class="nav-btn" data-tab="tab-settings">
       <img src="./icons/nav-settings.svg" class="pk-ico" alt="" />
@@ -447,5 +515,6 @@
 
   <canvas id="captureCanvas" hidden></canvas>
   <script src="./app.js"></script>
+  <script src="./pet/pet.js"></script>
 </body>
 </html>
