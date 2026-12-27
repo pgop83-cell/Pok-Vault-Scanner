@@ -100,6 +100,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val accumulator = HintAccumulator()
 
+    /** La búsqueda en curso viene de la cámara, no de un nombre escrito a mano. */
+    private var fromCamera = false
+
     init {
         // Cartas guardadas sin imagen (p. ej. con una versión anterior): buscarles carátula.
         fillMissingCovers()
@@ -131,7 +134,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         accumulator.add(h)
         _live.value = accumulator.current()
         if (autoScan && accumulator.isReady()) {
-            identify(accumulator.current())
+            identify(accumulator.current(), camera = true)
         }
     }
 
@@ -142,7 +145,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _toast.value = "Aún no leo la carta. Acércala un poco y que no tenga reflejos."
             return
         }
-        identify(h)
+        identify(h, camera = true)
     }
 
     fun manualSearch(name: String, number: String) {
@@ -156,7 +159,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _toast.value = "Escribe el nombre de la carta"
             return
         }
-        identify(h)
+        identify(h, camera = false)
     }
 
     fun closeResult() {
@@ -165,7 +168,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _scan.value = ScanState.Idle
     }
 
-    private fun identify(h: CardHints) {
+    private fun identify(h: CardHints, camera: Boolean) {
+        fromCamera = camera
         _scan.value = ScanState.Searching(h)
         viewModelScope.launch {
             try {
@@ -292,14 +296,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Guarda la carta elegida. Si ya estaba en el álbum con la misma variante, suma una más. */
     fun saveSelected(qty: Int) {
         val s = _scan.value as? ScanState.Selected ?: return
+        val scanned = fromCamera
         viewModelScope.launch {
             val existing = dao.findSame(s.card.id, s.variant.name)
             if (existing != null) {
-                dao.update(existing.copy(qty = existing.qty + qty))
+                dao.update(existing.copy(qty = existing.qty + qty, scanned = existing.scanned || scanned))
                 _celebrate.value = Celebration(s.card.name, existing.imageUrl, existing.priceEur, existing.qty + qty, s.card.dexId)
             } else {
                 val cover = s.card.image ?: coverFromOtherLang(s.card) ?: findCover(s.card.name, s.card.localId)
-                dao.insert(entityFrom(s.card, s.variant, s.price, qty).copy(imageUrl = cover))
+                dao.insert(entityFrom(s.card, s.variant, s.price, qty).copy(imageUrl = cover, scanned = scanned))
                 _celebrate.value = Celebration(s.card.name, cover, s.price?.eur ?: 0.0, 0, s.card.dexId)
             }
             extra.removeWish(s.card.id)

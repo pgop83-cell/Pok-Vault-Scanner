@@ -1,6 +1,7 @@
 package com.pokevault.scanner.data
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
@@ -46,6 +47,8 @@ data class CardEntity(
     val createdAt: Long,
     /** Número de Pokédex, para mostrar el Pokémon animado. */
     val dexId: Int? = null,
+    /** Leída con la cámara (no escrita a mano ni marcada en Colecciones). Solo estas combaten. */
+    @ColumnInfo(defaultValue = "0") val scanned: Boolean = false,
 )
 
 /** Carta que el niño quiere conseguir. */
@@ -114,7 +117,7 @@ interface CardDao {
     suspend fun deleteAll()
 }
 
-@Database(entities = [CardEntity::class, WishEntity::class, ValueSnapshot::class], version = 3, exportSchema = false)
+@Database(entities = [CardEntity::class, WishEntity::class, ValueSnapshot::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun cards(): CardDao
     abstract fun extra(): ExtraDao
@@ -138,11 +141,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cards ADD COLUMN scanned INTEGER NOT NULL DEFAULT 0")
+                // Antes no se apuntaba de dónde venía cada carta. Las que tienen ficha de TCGdex se dan
+                // por escaneadas; las escritas a mano no la tienen.
+                db.execSQL("UPDATE cards SET scanned = 1 WHERE tcgId IS NOT NULL")
+            }
+        }
+
         @Volatile private var instance: AppDatabase? = null
 
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "pokevault.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build().also { instance = it }
         }
     }

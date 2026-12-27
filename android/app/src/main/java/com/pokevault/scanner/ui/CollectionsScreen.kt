@@ -161,7 +161,7 @@ private fun SetsList(vm: AppViewModel, onOpen: (String) -> Unit, onWishlist: () 
 }
 
 @Composable
-private fun BigButton(text: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
+internal fun BigButton(text: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         modifier = modifier.height(52.dp),
