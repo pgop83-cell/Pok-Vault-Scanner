@@ -1,5 +1,6 @@
 package com.pokevault.scanner
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -32,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,9 +55,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pokevault.scanner.ui.*
 
 class MainActivity : ComponentActivity() {
+    /** Sube cada vez que se abre la app desde el aviso de Guerra de Torres. */
+    private var openTowers by mutableIntStateOf(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(TowersWorker.OPEN_TOWERS, false)) openTowers++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null && intent.getBooleanExtra(TowersWorker.OPEN_TOWERS, false)) openTowers++
         setContent {
             MaterialTheme(
                 typography = AppTypography,
@@ -70,7 +81,7 @@ class MainActivity : ComponentActivity() {
                     onSecondaryContainer = Ink,
                 )
             ) {
-                ProvideTextStyle(BaseText) { PokeVaultApp() }
+                ProvideTextStyle(BaseText) { PokeVaultApp(openTowers = openTowers) }
             }
         }
     }
@@ -81,9 +92,10 @@ private enum class Tab(val icon: String, val label: String) {
 }
 
 @Composable
-fun PokeVaultApp(vm: AppViewModel = viewModel()) {
+fun PokeVaultApp(vm: AppViewModel = viewModel(), openTowers: Int = 0) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var duel by rememberSaveable { mutableStateOf(false) }
+    var towers by rememberSaveable { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var stickers by rememberSaveable { mutableStateOf(false) }
     var chest by rememberSaveable { mutableStateOf(false) }
@@ -97,7 +109,10 @@ fun PokeVaultApp(vm: AppViewModel = viewModel()) {
             vm.clearToast()
         }
     }
-    BackHandler(enabled = tab != Tab.HOME && !duel && !settings && !stickers) { tab = Tab.HOME }
+    // Se ha tocado el aviso de «¡Te toca!». No interrumpe un combate en directo.
+    LaunchedEffect(openTowers) { if (openTowers > 0 && !duel) towers = true }
+    val playing = duel || towers
+    BackHandler(enabled = tab != Tab.HOME && !playing && !settings && !stickers) { tab = Tab.HOME }
     // Pantallas a las que se entra desde la portada.
     val inner = settings || stickers
 
@@ -106,19 +121,20 @@ fun PokeVaultApp(vm: AppViewModel = viewModel()) {
             containerColor = Color.Transparent,
             bottomBar = {
                 // En combate no hay pestañas, para no salirse sin querer.
-                if (!duel) GameTabs(tab, rewards.chests) { tab = it; settings = false; stickers = false }
+                if (!playing) GameTabs(tab, rewards.chests) { tab = it; settings = false; stickers = false }
             }
         ) { padding ->
             WorldBackground(rewards.world, Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().padding(padding)) {
                     when {
                         duel -> DuelScreen(vm, onExit = { duel = false })
+                        towers -> TowersScreen(vm, onExit = { towers = false })
                         settings -> SettingsScreen(vm, onBack = { settings = false })
                         stickers -> StickersScreen(vm, onChest = { chest = true }, onBack = { stickers = false })
                         else -> when (tab) {
                             Tab.HOME -> HomeScreen(
                                 vm, HomeActions(
-                                    scan = { tab = Tab.SCAN }, vault = { tab = Tab.VAULT }, duel = { duel = true }, stickers = { stickers = true },
+                                    scan = { tab = Tab.SCAN }, vault = { tab = Tab.VAULT }, duel = { duel = true }, towers = { towers = true }, stickers = { stickers = true },
                                     settings = { settings = true }, chest = { chest = true }, gift = { vm.claimGift(); chest = true },
                                 )
                             )
@@ -130,7 +146,7 @@ fun PokeVaultApp(vm: AppViewModel = viewModel()) {
                         }
                     }
                     // Visitas sorpresa: nunca en la cámara, la mascota, el combate ni con un baúl a medio abrir.
-                    val free = !duel && !chest && celebrating == null && tab != Tab.SCAN && tab != Tab.PET
+                    val free = !playing && !chest && celebrating == null && tab != Tab.SCAN && tab != Tab.PET
                     PeekabooBuddy(enabled = free && (inner || tab != Tab.HOME))
                     GiftBalloon(enabled = free, onPop = vm::popBalloon)
                 }

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,11 +42,12 @@ import androidx.compose.ui.unit.sp
 import com.pokevault.core.RewardState
 import com.pokevault.scanner.AppViewModel
 import com.pokevault.scanner.data.CardEntity
+import com.pokevault.scanner.data.TowersStore
 import kotlinx.coroutines.launch
 
 /** A dónde se puede ir desde la portada. */
 class HomeActions(
-    val scan: () -> Unit, val vault: () -> Unit, val duel: () -> Unit, val stickers: () -> Unit,
+    val scan: () -> Unit, val vault: () -> Unit, val duel: () -> Unit, val towers: () -> Unit, val stickers: () -> Unit,
     val settings: () -> Unit, val chest: () -> Unit, val gift: () -> Unit,
 )
 
@@ -54,11 +56,12 @@ class HomeActions(
 fun HomeScreen(vm: AppViewModel, go: HomeActions) {
     val cards by vm.cards.collectAsState()
     val rewards by vm.rewards.collectAsState()
-    HomeContent(cards, rewards, rewards.giftReady(vm.today()), go)
+    val matches by TowersStore.of(LocalContext.current).matches.collectAsState()
+    HomeContent(cards, rewards, rewards.giftReady(vm.today()), go, turns = matches.count { !it.solo && it.news })
 }
 
 @Composable
-internal fun HomeContent(cards: List<CardEntity>, rewards: RewardState, giftReady: Boolean, go: HomeActions, firstHost: Int? = null) {
+internal fun HomeContent(cards: List<CardEntity>, rewards: RewardState, giftReady: Boolean, go: HomeActions, firstHost: Int? = null, turns: Int = 0) {
     // Hace de anfitrión un Pokémon de sus cartas; si aún no hay, uno de los acompañantes.
     var host by remember { mutableStateOf(firstHost) }
     val dex = host ?: remember(cards.isEmpty()) { cards.mapNotNull { it.dexId }.randomOrNull() ?: Buddies.random().dex }
@@ -106,6 +109,10 @@ internal fun HomeContent(cards: List<CardEntity>, rewards: RewardState, giftRead
             fontSize = 27.sp, icon = "nav_scan", minHeight = 82.dp, onClick = go.scan
         )
         CandyButton("¡Choque de Baúles!", Purple, Modifier.fillMaxWidth(), fontSize = 22.sp, icon = "duel", minHeight = 68.dp, onClick = go.duel)
+        Box(Modifier.fillMaxWidth()) {
+            CandyButton("Guerra de Torres", Green, Modifier.fillMaxWidth(), fontSize = 22.sp, icon = "towers", minHeight = 68.dp, onClick = go.towers)
+            if (turns > 0) CountBadge(if (turns == 1) "¡Te toca!" else "¡Te toca en $turns!", Modifier.align(Alignment.TopEnd))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             HomeTile("nav_vault", "${cards.sumOf { it.qty }}", "cartas en mi baúl", Blue, Modifier.weight(1f), go.vault)
             HomeTile("gift", "${rewards.stickers.size}", "pegatinas ganadas", Orange, Modifier.weight(1f), go.stickers)

@@ -7,6 +7,8 @@
     <!-- Para combatir por la wifi de casa aunque el móvil también tenga datos -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Para avisar de que toca jugar en Guerra de Torres -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".PokeVaultApplication"
