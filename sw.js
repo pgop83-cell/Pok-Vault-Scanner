@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'pokevault-cache-';
-const CACHE_NAME = 'pokevault-cache-v1.6.0';
+const CACHE_NAME = 'pokevault-cache-v1.6.1';
 const ASSETS = [
   './',
   './index.html',

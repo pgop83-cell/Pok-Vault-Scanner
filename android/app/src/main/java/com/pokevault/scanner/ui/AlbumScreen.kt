@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.pokevault.core.RewardState
 import com.pokevault.core.Variant
 import com.pokevault.scanner.AppViewModel
 import com.pokevault.scanner.data.CardEntity
@@ -64,10 +65,29 @@ fun AlbumScreen(vm: AppViewModel, onDuel: () -> Unit, onChest: () -> Unit) {
     val cards by vm.cards.collectAsState()
     val busy by vm.busy.collectAsState()
     val rewards by vm.rewards.collectAsState()
+    var open by remember { mutableStateOf<CardEntity?>(null) }
+
+    AlbumList(cards, busy, rewards, onDuel, onChest, onOpen = { open = it }, onFav = { vm.toggleFavorite(it) })
+
+    open?.let { sel ->
+        // Usar la versión más reciente de la carta (cambia al sumar o restar).
+        val current = cards.firstOrNull { it.id == sel.id }
+        if (current == null) {
+            open = null
+        } else {
+            CardDetailDialog(vm, current, onClose = { open = null })
+        }
+    }
+}
+
+@Composable
+internal fun AlbumList(
+    cards: List<CardEntity>, busy: String?, rewards: RewardState,
+    onDuel: () -> Unit, onChest: () -> Unit, onOpen: (CardEntity) -> Unit, onFav: (CardEntity) -> Unit,
+) {
     var filter by remember { mutableStateOf("") }
     var sort by remember { mutableStateOf(SortMode.VALUE) }
     var favOnly by remember { mutableStateOf(false) }
-    var open by remember { mutableStateOf<CardEntity?>(null) }
 
     val totalQty = cards.sumOf { it.qty }
     val totalValue = cards.sumOf { it.priceEur * it.qty }
@@ -124,18 +144,8 @@ fun AlbumScreen(vm: AppViewModel, onDuel: () -> Unit, onChest: () -> Unit) {
                 }
             }
         }
-        items(shown, key = { it.id }) { c -> AlbumTile(c, onClick = { open = c }, onFav = { vm.toggleFavorite(c) }) }
+        items(shown, key = { it.id }) { c -> AlbumTile(c, onClick = { onOpen(c) }, onFav = { onFav(c) }) }
         item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
-    }
-
-    open?.let { sel ->
-        // Usar la versión más reciente de la carta (cambia al sumar o restar).
-        val current = cards.firstOrNull { it.id == sel.id }
-        if (current == null) {
-            open = null
-        } else {
-            CardDetailDialog(vm, current, onClose = { open = null })
-        }
     }
 }
 

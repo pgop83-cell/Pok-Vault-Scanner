@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MaterialTheme(
+                typography = AppTypography,
                 colorScheme = lightColorScheme(
                     primary = Purple,
                     onPrimary = Color.White,

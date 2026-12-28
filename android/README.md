@@ -36,3 +36,11 @@ para que Play Protect no lo marque como app desconocida. Si están los secretos
 `POKEVAULT_KEYSTORE_BASE64`, `POKEVAULT_KEYSTORE_PASSWORD`, `POKEVAULT_KEY_ALIAS` y `POKEVAULT_KEY_PASSWORD`
 se usan; si no, `android/pokevault-sideload.keystore` (contraseña y alias `pokevault`).
 No cambies de llave: el móvil solo acepta actualizaciones firmadas con la misma.
+
+## Aspecto, dibujos y premios
+
+- `ui/Kit.kt` tiene las piezas comunes (botones, paneles, títulos, Pokémon, fondos, sonidos). Las pantallas nuevas deben usarlas.
+- Los dibujos (`assets/art`) y sonidos (`assets/sfx`) son propios y se generan con `tools/art/build_art.py` y `tools/art/build_sfx.py`.
+- Las imágenes de Pokémon (`pet/hd` y `assets/buddies`) son de unos 400 px y se bajan con `tools/build_pet_hd.py`. No usar los GIF
+  de PokéAPI: miden entre 40 y 90 px y se ven pixelados.
+- Los premios siguen las reglas de `core/Rewards.kt` y se guardan aparte de las cartas (`data/RewardStore.kt`). También van en la copia de seguridad.

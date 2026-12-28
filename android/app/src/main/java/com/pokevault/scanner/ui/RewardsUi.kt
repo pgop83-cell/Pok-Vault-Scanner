@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -130,7 +131,7 @@ internal fun ChestContent(
         contentAlignment = Alignment.Center
     ) {
         Rays(Modifier.size(620.dp).graphicsLayer { alpha = if (prize != null) .75f else .3f + taps * .12f }, Color(0xFFFFD84A))
-        CloseButton(onClose, Modifier.align(Alignment.TopEnd).padding(14.dp))
+        CloseButton(onClose, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(14.dp))
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
             val p = prize
             GameTitle(
@@ -314,7 +315,7 @@ private fun WorldTile(w: World, unlocked: Boolean, selected: Boolean, onClick: (
 @Composable
 fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        if (onBack != null) CandyButton("←", Purple, Modifier.size(50.dp), fontSize = 24.sp, minHeight = 50.dp, onClick = onBack)
+        if (onBack != null) CandyButton("‹", Purple, Modifier.size(50.dp), fontSize = 32.sp, minHeight = 50.dp, onClick = onBack)
         GameTitle(title, 31.sp, Modifier.weight(1f), maxLines = 1)
         trailing()
     }

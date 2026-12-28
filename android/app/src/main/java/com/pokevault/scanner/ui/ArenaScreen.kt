@@ -64,7 +64,7 @@ private const val RIVAL_BAR = 0.15f
 
 /** El campo de juego: arriba el rival, abajo mis cartas y en medio las chispas volando. */
 @Composable
-internal fun ArenaScreen(session: DuelSession, sound: Boolean, onLeave: () -> Unit) {
+internal fun ArenaScreen(session: DuelSession, sound: Boolean, onFinished: (won: Boolean) -> Unit, onLeave: () -> Unit) {
     val game = session.game
     val context = LocalContext.current
     val view = LocalView.current
@@ -89,7 +89,11 @@ internal fun ArenaScreen(session: DuelSession, sound: Boolean, onLeave: () -> Un
                 if (fx.any(ArenaEffects::shakesPhone)) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 if (phase != game.phase) {
                     phase = game.phase
-                    if (phase == Phase.FINISHED) sounds.finish(game.outcome)
+                    if (phase == Phase.FINISHED) {
+                        sounds.finish(game.outcome)
+                        // Las estrellas de premio son para las partidas contra otro niño.
+                        if (!session.practice) onFinished(game.outcome == Outcome.WIN)
+                    }
                 }
                 frame = now
             }

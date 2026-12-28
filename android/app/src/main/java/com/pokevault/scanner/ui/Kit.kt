@@ -37,6 +37,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -107,6 +108,14 @@ val BaseText = TextStyle(
     fontFamily = BodyFont, lineHeight = 1.2.em,
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
 )
+
+/** Los campos de texto y ventanas de Material usan sus propios estilos: también con nuestra letra. */
+val AppTypography = Typography().run {
+    copy(
+        bodyLarge = bodyLarge.copy(fontFamily = BodyFont), bodyMedium = bodyMedium.copy(fontFamily = BodyFont), bodySmall = bodySmall.copy(fontFamily = BodyFont),
+        labelLarge = labelLarge.copy(fontFamily = BodyFont, fontWeight = FontWeight.Bold), headlineSmall = headlineSmall.copy(fontFamily = TitleFont),
+    )
+}
 
 val Outline = Color(0xFF4A2370)   // morado oscuro de los bordes de los dibujos
 val Pink = Color(0xFFFF4F8B)
@@ -346,7 +355,7 @@ internal fun CandyDialogBody(title: String, onDismiss: () -> Unit, content: @Com
 }
 
 @Composable
-fun CloseButton(onClick: () -> Unit, modifier: Modifier = Modifier) = CandyButton("✕", PokeRed, modifier.size(46.dp), fontSize = 19.sp, minHeight = 46.dp, onClick = onClick)
+fun CloseButton(onClick: () -> Unit, modifier: Modifier = Modifier) = CandyButton("X", PokeRed, modifier.size(46.dp), fontSize = 19.sp, minHeight = 46.dp, onClick = onClick)
 
 /** Bocadillo de cómic con el texto. */
 @Composable

@@ -29,6 +29,59 @@
     .celebration-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
   <link rel="stylesheet" href="./pet.css" />
+  <!-- Aspecto del APK: claro, con volumen y las mismas letras que el resto de la app. Detrás se ve el mundo elegido. -->
+  <style>
+    @font-face { font-family: "Lilita One"; src: url("/res/font/lilita_one.ttf"); }
+    @font-face { font-family: "Baloo 2"; font-weight: 400 700; src: url("/res/font/baloo2_600.ttf"); }
+    @font-face { font-family: "Baloo 2"; font-weight: 800 900; src: url("/res/font/baloo2_800.ttf"); }
+    :root {
+      --surface: #ffffff; --surface-2: #f4edff; --border: #d8c2ff; --text: #22304f; --muted: #5e6b8a;
+      --yellow: #ffc93c; --yellow-dark: #c65a00; --blue: #2fa8f5; --red: #ff5a5f; --green: #22b573; --purple: #8e6cef; --radius: 24px;
+    }
+    body { background: transparent; font-family: "Baloo 2", "Nunito", Roboto, sans-serif; line-height: 1.2; }
+    .card-box { background: linear-gradient(#fff, #f7f0ff); border: 3px solid #d8c2ff; box-shadow: 0 5px 0 #a48ac9; }
+    .pet-name { font: 400 1.75rem/1.2 "Lilita One"; color: #ffc93c; -webkit-text-stroke: 6px #4a2370; paint-order: stroke fill; padding: 2px 4px; }
+    .pet-chip { background: linear-gradient(#ffe97a, #ffc93c); border-color: #e8860c; color: #4a2370; }
+    .pet-stage { border: 5px solid #b07bff; border-radius: 26px; box-shadow: 0 6px 0 #6a2fd0; }
+    .btn-primary, .btn-secondary, .btn-magic, .btn-danger, .pet-actions button, .pet-berry-pick button, .pet-subtab, .pet-starter-btn {
+      --c: 142, 108, 239; --d: #5a35b8; position: relative; border: none; color: #fff; border-radius: 20px;
+      background: linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,.06) 46%, transparent 47%), linear-gradient(rgba(255,255,255,.18), rgba(43,15,85,.08)), rgb(var(--c));
+      box-shadow: 0 6px 0 var(--d), inset 0 0 0 2px rgba(255,255,255,.28); text-shadow: 0 2px 0 var(--d), 0 0 4px var(--d);
+      transition: transform .08s ease, box-shadow .08s ease;
+    }
+    .pet-actions, .pet-berry-pick { gap: 14px 10px; padding-bottom: 6px; }
+    .pet-actions button span, .pet-berry-pick button span, .pet-subtab { font: 400 1.02rem/1.2 "Lilita One"; }
+    .btn-primary, .btn-secondary, .btn-magic, .btn-danger { font: 400 1.08rem/1.2 "Lilita One"; }
+    .btn-primary { --c: 34, 181, 115; --d: #0e7a49; }
+    .btn-secondary { --c: 47, 168, 245; --d: #1668b0; }
+    .btn-magic { --c: 255, 79, 139; --d: #b51f58; }
+    .btn-danger { --c: 255, 90, 95; --d: #b3262f; }
+    [data-act="berry"], [data-berry="0"] { --c: 255, 90, 110 !important; --d: #b3263c !important; }
+    [data-act="candy"] { --c: 255, 122, 190 !important; --d: #b83a80 !important; }
+    [data-act="play"], [data-berry="2"] { --c: 52, 196, 110 !important; --d: #14824a !important; }
+    [data-act="train"] { --c: 255, 150, 50 !important; --d: #b85c0c !important; }
+    [data-act="bath"], [data-berry="1"] { --c: 47, 168, 245 !important; --d: #1668b0 !important; }
+    button:active:not(:disabled), .pet-actions button:active:not(:disabled) { transform: translateY(5px) scale(1.02); box-shadow: 0 1px 0 var(--d), inset 0 0 0 2px rgba(255,255,255,.28); }
+    .pet-actions button:disabled { opacity: 1; filter: grayscale(.9) brightness(1.12); }
+    .pet-subtabs { gap: 10px; padding-bottom: 6px; }
+    .pet-subtab.active { --c: 255, 169, 31; --d: #b86a00; color: #fff; }
+    .pet-bar-track { height: 18px; background: #ede4ff; border-color: #cdb9f2; }
+    .pet-bar-fill { background-image: linear-gradient(rgba(255,255,255,.65) 12%, rgba(255,255,255,.1) 45%, transparent 46%) !important; }
+    .pet-bar span { font-size: .92rem; color: #22304f; }
+    .pet-bond-row { color: #c8245f; font-size: 1rem; }
+    .pet-starter, .pet-dialog { background: rgba(50, 16, 99, .72); }
+    .pet-starter-title { font: 400 1.4rem/1.2 "Lilita One"; }
+    .pet-starter-btn { padding: 8px 4px; } .pet-starter-btn canvas { width: 84px; height: 84px; } .pet-starter-choices { gap: 8px; }
+    .pet-dialog-box { background: #fffbf2; border-color: #b07bff; border-radius: 24px; }
+    .pet-dex-cell, .pet-ficha-grid div, .pet-medal { background: #f4edff; border: 2px solid #e2d3ff; }
+    .pet-dex-grid { grid-template-columns: repeat(3, 1fr); max-height: none; gap: 8px; }
+    .pet-dex-cell canvas { width: 92px; height: 92px; }
+    .pet-dex-cell small, .pet-medal small, .pet-ficha-grid b { font-size: .78rem; }
+    .pet-dex-cell.reg { background: #fff; border-color: #22b573; }
+    .pet-credits { background: rgba(255,255,255,.86); border-radius: 14px; padding: 8px; }
+    .pet-credits a { color: #5a35b8; }
+    input { background: #fff; }
+  </style>
 </head>
 <body>
   <div class="celebration-toast" id="celebrationToast"></div>
