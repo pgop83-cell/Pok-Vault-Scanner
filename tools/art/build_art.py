@@ -100,6 +100,18 @@ def draw_star(s, cx, cy, r, top='#FFF27A', mid='#FFC91F', low='#FF9A0A', edge='#
 
 # ---------- iconos de 256 ----------
 
+def icon_home():
+    s = Svg(256, 256)
+    s.rect(58, 112, 140, 116, 20, s.grad((0, '#FFF6E0'), (1, '#FFD9A0')), INK, 10)
+    s.rect(172, 40, 28, 60, 8, s.grad((0, '#FFB27A'), (1, '#E8653A')), INK, 9)
+    s.path('M128,26 L236,122 Q240,138 222,138 H34 Q16,138 20,122Z', s.grad((0, '#FF9DB0'), (.5, '#FF4F78'), (1, '#D92A5E')), INK, 11)
+    s.path('M122,50 L58,108', 'none', '#fff', 11, 'opacity=".5"')
+    s.path('M104,226 V176 Q104,152 128,152 Q152,152 152,176 V226Z', s.grad((0, '#8FE3FF'), (1, '#1F8FE8')), INK, 9)
+    s.circle(141, 192, 5, '#FFF27A')
+    draw_star(s, 128, 104, 25)
+    return s
+
+
 def icon_scan():
     s = Svg(256, 256)
     s.rect(86, 34, 84, 50, 18, s.grad((0, '#FF9DB0'), (1, '#F0466F')), INK, 9)
@@ -499,6 +511,7 @@ def world_espacio():
 
 
 ART = {
+    'nav_home': icon_home,
     'nav_scan': icon_scan, 'nav_vault': icon_vault, 'nav_sets': icon_sets, 'nav_pet': icon_pet, 'nav_settings': icon_settings,
     'star': icon_star, 'duel': icon_duel, 'gift': icon_gift, 'balloon': balloon,
     'chest': chest_closed, 'chest_open': chest_open,
