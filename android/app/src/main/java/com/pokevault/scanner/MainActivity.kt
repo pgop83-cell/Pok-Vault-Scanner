@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -31,6 +32,7 @@ import com.pokevault.scanner.ui.AlbumScreen
 import com.pokevault.scanner.ui.CardWhite
 import com.pokevault.scanner.ui.CelebrationOverlay
 import com.pokevault.scanner.ui.CollectionsScreen
+import com.pokevault.scanner.ui.DuelScreen
 import com.pokevault.scanner.ui.PetScreen
 import com.pokevault.scanner.ui.PeekabooBuddy
 import com.pokevault.scanner.ui.Ink
@@ -67,6 +69,7 @@ private val tabs = listOf("📷" to "Escáner", "🧳" to "Mi baúl", "📚" to 
 @Composable
 fun PokeVaultApp(vm: AppViewModel = viewModel()) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var duel by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val toast by vm.toast.collectAsState()
     LaunchedEffect(toast) {
@@ -79,7 +82,8 @@ fun PokeVaultApp(vm: AppViewModel = viewModel()) {
     Scaffold(
         containerColor = Sky,
         bottomBar = {
-            NavigationBar(containerColor = CardWhite) {
+            // En combate no hay pestañas, para no salirse sin querer.
+            if (!duel) NavigationBar(containerColor = CardWhite) {
                 tabs.forEachIndexed { i, (icon, label) ->
                     NavigationBarItem(
                         selected = tab == i,
@@ -93,16 +97,18 @@ fun PokeVaultApp(vm: AppViewModel = viewModel()) {
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            when (tab) {
+            if (duel) {
+                DuelScreen(vm, onExit = { duel = false })
+            } else when (tab) {
                 // La cámara solo está encendida en la pestaña del escáner.
                 0 -> ScannerScreen(vm)
-                1 -> AlbumScreen(vm)
+                1 -> AlbumScreen(vm, onDuel = { duel = true })
                 2 -> CollectionsScreen(vm)
                 3 -> PetScreen()
                 else -> SettingsScreen(vm)
             }
             // De vez en cuando aparece un Pokémon con una frase (no en la cámara ni en la mascota).
-            PeekabooBuddy(enabled = tab != 0 && tab != 3)
+            PeekabooBuddy(enabled = !duel && tab != 0 && tab != 3)
             CelebrationOverlay(vm)
         }
     }

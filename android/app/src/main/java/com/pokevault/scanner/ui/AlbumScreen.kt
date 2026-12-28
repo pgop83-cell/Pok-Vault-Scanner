@@ -57,7 +57,7 @@ import java.util.Date
 private enum class SortMode(val label: String) { VALUE("💶 Valor"), RECENT("🕒 Nuevas"), HP("❤️ PS"), NAME("🔤 Nombre") }
 
 @Composable
-fun AlbumScreen(vm: AppViewModel) {
+fun AlbumScreen(vm: AppViewModel, onDuel: () -> Unit) {
     val cards by vm.cards.collectAsState()
     val busy by vm.busy.collectAsState()
     var filter by remember { mutableStateOf("") }
@@ -100,6 +100,7 @@ fun AlbumScreen(vm: AppViewModel) {
                     Stat("🃏 Cartas", "$totalQty", Purple, Modifier.weight(1f))
                     Stat("💶 Valor total", euros(totalValue), Green, Modifier.weight(1.4f))
                 }
+                BigButton("⚔️ ¡Choque de Baúles!", PokeRed, Modifier.fillMaxWidth().padding(top = 10.dp), onDuel)
                 Badges(cards, totalQty)
                 busy?.let { Text(it, color = Orange, modifier = Modifier.padding(top = 6.dp)) }
                 OutlinedTextField(

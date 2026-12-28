@@ -38,6 +38,7 @@ object Backup {
                     .put("imageUrl", c.imageUrl ?: JSONObject.NULL)
                     .put("favorite", c.favorite)
                     .put("createdAt", c.createdAt)
+                    .put("scanned", c.scanned)
             )
         }
         return JSONObject()
@@ -85,6 +86,8 @@ object Backup {
         imageUrl = o.optString("imageUrl").takeIf { it.startsWith("https://") },
         favorite = o.optBoolean("favorite", false),
         createdAt = o.optLong("createdAt", now),
+        // Las copias antiguas no lo dicen: mismo criterio que al actualizar la app.
+        scanned = o.optBoolean("scanned", o.optString("tcgId").let { it.isNotBlank() && it != "null" }),
     )
 
     /** Formato de la app web v1.x (IndexedDB exportado). */

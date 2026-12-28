@@ -10,6 +10,19 @@ Fase 0 del plan: app nativa con la cámara trasera (CameraX), marco de carta, en
 
 En cada pull request el APK también queda como artefacto de la ejecución de "APK Android".
 
+## Choque de Baúles (combates entre dos móviles)
+Juego propio de acción en directo, desde **Mi baúl**. Cada uno elige hasta 3 Pokémon leídos con la cámara;
+uno crea la sala y el otro escribe el código de 6 caracteres. Las cartas fabrican chispas que se lanzan
+con el dedo a la pantalla del rival, que puede explotarlas o devolverlas. Cada móvil manda en su propio
+campo, así que aguanta conexiones lentas. También se puede practicar contra la app.
+- **Misma wifi:** los móviles se conectan directamente (puerto TCP 47823). El código lleva la dirección.
+- **Otra casa:** los mensajes pasan cifrados por un servidor MQTT público y gratuito
+  (test.mosquitto.org y, si falla, broker.hivemq.com). No hay cuentas, pero tampoco garantía de que
+  esos servidores estén siempre disponibles.
+
+Las reglas y la conexión están en `core/.../duel` y se prueban sin móvil: `./gradlew :core:test`.
+Para probar también internet: `DUEL_TEST_BROKERS=public ./gradlew :core:test`.
+
 ## Compilar a mano
 ```
 cd android

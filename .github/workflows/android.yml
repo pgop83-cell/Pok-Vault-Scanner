@@ -31,6 +31,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Pruebas de lectura de cartas
         run: ./gradlew --no-daemon :core:test
+      # Depende de servidores ajenos: informa, pero no impide compilar el APK.
+      - name: Prueba de combate por internet
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          DUEL_TEST_BROKERS: public
+        run: ./gradlew --no-daemon :core:test --tests '*DuelMatchTest*' -i
       - name: Llave de firma (secretos, si están configurados)
         env:
           KEYSTORE_B64: ${{ secrets.POKEVAULT_KEYSTORE_BASE64 }}
