@@ -4,18 +4,22 @@ import java.net.URLDecoder
 import java.net.URLEncoder
 
 /** Mensajes entre los dos móviles: una línea de texto por mensaje, con campos separados por tabuladores. */
-internal sealed interface Message {
+sealed interface Message {
     data class Hello(val version: Int, val room: Int, val team: List<Fighter>) : Message
     data class Welcome(val team: List<Fighter>) : Message
     data class Refused(val reason: String) : Message
-    data class Play(val round: Int, val move: Move) : Message
+    /** [game] distingue la partida de la revancha: lo que llegue tarde de la anterior se ignora. */
+    data class Launch(val game: Int, val shot: Shot) : Message
+    data class Life(val game: Int, val life: List<Int>) : Message
+    /** Vida con la que acaba, en milésimas. */
+    data class Final(val game: Int, val lifeLeft: Int) : Message
     data object Rematch : Message
     data object Ping : Message
     data object Bye : Message
 }
 
 internal object DuelProtocol {
-    const val VERSION = 1
+    const val VERSION = 2
     const val MAX_LINE = 8192
     const val WRONG_ROOM = "room"
     const val WRONG_VERSION = "version"
@@ -26,7 +30,11 @@ internal object DuelProtocol {
         is Message.Hello -> (listOf("HELLO", "${m.version}", "${m.room}") + m.team.map(::fighter)).joinToString("\t")
         is Message.Welcome -> (listOf("WELCOME") + m.team.map(::fighter)).joinToString("\t")
         is Message.Refused -> "REFUSED\t${m.reason}"
-        is Message.Play -> "PLAY\t${m.round}\t${move(m.move)}"
+        is Message.Launch -> with(m.shot) {
+            listOf("LAUNCH", m.game, clan.name, power, thousandths(fromX), thousandths(toX), bounces, toughness).joinToString("\t")
+        }
+        is Message.Life -> (listOf("LIFE", m.game) + m.life).joinToString("\t")
+        is Message.Final -> "FINAL\t${m.game}\t${m.lifeLeft}"
         Message.Rematch -> "REMATCH"
         Message.Ping -> "PING"
         Message.Bye -> "BYE"
@@ -45,7 +53,19 @@ internal object DuelProtocol {
             }
             "WELCOME" -> Message.Welcome(team(f.drop(1)) ?: return null)
             "REFUSED" -> Message.Refused(f.getOrElse(1) { "" })
-            "PLAY" -> Message.Play(f.getOrNull(1)?.toIntOrNull() ?: return null, parseMove(f.getOrNull(2)) ?: return null)
+            "LAUNCH" -> {
+                val clan = Clan.entries.firstOrNull { it.name == f.getOrNull(2) } ?: return null
+                val n = (f.take(2) + f.drop(3)).drop(1).map { it.toIntOrNull() ?: return null }
+                if (n.size != 6 || n[1] !in 1..ArenaField.SUPER_POWER || n[2] !in 0..1000 || n[3] !in 0..1000 ||
+                    n[4] !in 0..ArenaField.MAX_BOUNCES || n[5] !in 1..2) return null
+                Message.Launch(n[0], Shot(clan, n[1], n[2] / 1000f, n[3] / 1000f, n[4], n[5]))
+            }
+            "LIFE" -> {
+                val n = f.drop(1).map { it.toIntOrNull() ?: return null }
+                if (n.size !in 2..ArenaGame.TEAM_SIZE + 1) return null
+                Message.Life(n[0], n.drop(1))
+            }
+            "FINAL" -> Message.Final(f.getOrNull(1)?.toIntOrNull() ?: return null, f.getOrNull(2)?.toIntOrNull()?.takeIf { it in 0..1000 } ?: return null)
             "REMATCH" -> Message.Rematch
             "PING" -> Message.Ping
             "BYE" -> Message.Bye
@@ -53,28 +73,13 @@ internal object DuelProtocol {
         }
     }
 
-    private fun move(m: Move): String = when (m) {
-        Move.Hit -> "H"
-        Move.Guard -> "G"
-        Move.Trick -> "T"
-        Move.Super -> "S"
-        is Move.Swap -> "C${m.index}"
-    }
-
-    private fun parseMove(s: String?): Move? = when {
-        s == "H" -> Move.Hit
-        s == "G" -> Move.Guard
-        s == "T" -> Move.Trick
-        s == "S" -> Move.Super
-        s != null && s.startsWith("C") -> s.drop(1).toIntOrNull()?.let { Move.Swap(it) }
-        else -> null
-    }
+    private fun thousandths(v: Float) = (v * 1000).toInt().coerceIn(0, 1000)
 
     private fun fighter(f: Fighter): String =
         listOf(enc(f.name), "${f.hp}", f.clan.name, enc(f.imageUrl ?: "")).joinToString("|")
 
     private fun team(fields: List<String>): List<Fighter>? {
-        if (fields.size !in 1..DuelState.TEAM_SIZE) return null
+        if (fields.size !in 1..ArenaGame.TEAM_SIZE) return null
         return fields.map { parseFighter(it) ?: return null }
     }
 

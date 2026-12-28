@@ -1,10 +1,6 @@
 package com.pokevault.scanner.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,19 +18,15 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -59,20 +50,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.pokevault.core.duel.ArenaGame
 import com.pokevault.core.duel.Clan
-import com.pokevault.core.duel.DuelError
-import com.pokevault.core.duel.DuelState
 import com.pokevault.core.duel.Fighter
-import com.pokevault.core.duel.MatchView
-import com.pokevault.core.duel.Move
-import com.pokevault.core.duel.Outcome
+import com.pokevault.core.duel.Level
+import com.pokevault.core.duel.Phase
 import com.pokevault.core.duel.RoomCode
-import com.pokevault.core.duel.Round
-import com.pokevault.core.duel.Side
 import com.pokevault.scanner.AppViewModel
 import com.pokevault.scanner.DuelUi
 import com.pokevault.scanner.DuelViewModel
 import com.pokevault.scanner.data.CardEntity
+
 
 /** "Choque de Baúles": combate entre dos móviles con las cartas escaneadas. */
 @Composable
@@ -88,7 +76,7 @@ fun DuelScreen(vm: AppViewModel, onExit: () -> Unit, duel: DuelViewModel = viewM
         val s = ui
         when {
             s is DuelUi.Lobby -> onExit()
-            s is DuelUi.Playing && s.view.ended == null && s.view.state.outcome == Outcome.ONGOING -> askLeave = true
+            s is DuelUi.Playing && s.session.game.ended == null && s.session.game.phase != Phase.FINISHED -> askLeave = true
             else -> duel.leave()
         }
     }
@@ -108,25 +96,26 @@ fun DuelScreen(vm: AppViewModel, onExit: () -> Unit, duel: DuelViewModel = viewM
                 onToggle = { c ->
                     team = when {
                         c.id in team -> team - c.id
-                        chosen.size >= DuelState.TEAM_SIZE -> team
+                        chosen.size >= ArenaGame.TEAM_SIZE -> team
                         else -> chosen.map { it.id } + c.id
                     }
                 },
                 onCreate = { online -> duel.createRoom(chosen, online) },
                 onJoin = { code -> duel.joinRoom(chosen, code) },
+                onPractice = { level -> duel.practice(chosen, fighters, level) },
                 onBack = back,
             )
             is DuelUi.Waiting -> DuelWaiting(s.code, s.online, onCancel = back)
             DuelUi.Joining -> DuelWaiting(null, null, onCancel = back)
-            is DuelUi.Playing -> DuelBoard(s.view, onMove = duel::move, onRematch = duel::rematch, onLeave = back)
+            is DuelUi.Playing -> ArenaScreen(s.session, sound = vm.sound, onLeave = back)
         }
     }
 
     if (askLeave) {
         AlertDialog(
             onDismissRequest = { askLeave = false },
-            title = { Text("¿Salir del combate?") },
-            text = { Text("El combate se terminará para los dos.") },
+            title = { Text("¿Salir de la partida?") },
+            text = { Text("La partida se terminará.") },
             confirmButton = { TextButton(onClick = { askLeave = false; duel.leave() }) { Text("Salir", color = PokeRed) } },
             dismissButton = { TextButton(onClick = { askLeave = false }) { Text("Seguir jugando") } },
         )
@@ -143,6 +132,7 @@ internal fun DuelLobby(
     onToggle: (CardEntity) -> Unit,
     onCreate: (online: Boolean) -> Unit,
     onJoin: (String) -> Unit,
+    onPractice: (Level) -> Unit,
     onBack: () -> Unit,
 ) {
     var help by rememberSaveable { mutableStateOf(false) }
@@ -177,8 +167,8 @@ internal fun DuelLobby(
                     return@Column
                 }
                 Panel {
-                    Text("1. Elige tu equipo (${team.size}/${DuelState.TEAM_SIZE})", color = Ink, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                    Text("Toca hasta ${DuelState.TEAM_SIZE} cartas de abajo. La primera sale a luchar.", color = Muted, fontSize = 13.sp)
+                    Text("1. Elige tu equipo (${team.size}/${ArenaGame.TEAM_SIZE})", color = Ink, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                    Text("Toca hasta ${ArenaGame.TEAM_SIZE} cartas de abajo. Todas lanzan chispas a la vez.", color = Muted, fontSize = 13.sp)
                 }
                 Panel {
                     Text("2. Busca a tu rival", color = Ink, fontWeight = FontWeight.Black, fontSize = 18.sp)
@@ -197,6 +187,14 @@ internal fun DuelLobby(
                             modifier = Modifier.weight(1.2f)
                         )
                         DuelButton("¡Entrar!", PokeRed, ready && code.length == RoomCode.LENGTH, Modifier.weight(1f)) { onJoin(code) }
+                    }
+                }
+                Panel {
+                    Text("O practica contra la app", color = Ink, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Level.entries.forEach { l ->
+                            DuelButton(l.label, Color(0xFF2F8FD8), ready, Modifier.weight(1f)) { onPractice(l) }
+                        }
                     }
                 }
             }
@@ -228,17 +226,16 @@ internal fun DuelLobby(
 
 @Composable
 private fun Rules() = Panel {
-    Text("Los dos elegís jugada a la vez, en secreto:", color = Ink, fontWeight = FontWeight.Bold)
+    Text("Jugáis los dos a la vez, sin turnos:", color = Ink, fontWeight = FontWeight.Bold)
     listOf(
-        "⚔️ Golpe gana a 🌀 Truco",
-        "🌀 Truco gana a 🛡️ Escudo",
-        "🛡️ Escudo gana a ⚔️ Golpe",
-        "Cada vez que ganas así, consigues una ⭐",
-        "🌟 Súper gasta 2 ⭐ y pega el doble. ¡Solo la frena el Escudo!",
-        "🔄 Cambiar saca otra carta, que recibe la mitad del daño",
-        "☀️ Sol puede con 🌿 Bosque, 🌿 con 🌊 Mar y 🌊 con ☀️: pega más fuerte",
+        "👆 Tus cartas fabrican chispas. Lánzalas hacia arriba y caerán en el móvil de tu rival.",
+        "💥 Las que te caen a ti, explótalas con un toque...",
+        "↩️ ...o devuélvelas deslizando hacia arriba. ¡Vuelven más rápidas y pegan más!",
+        "🌟 Al defender llenas el SÚPER: tres chispas gigantes, de dos toques cada una.",
+        "🎁 Abre los regalos que pasan: curan, protegen o aceleran.",
+        "☀️ Sol pega más a 🌿 Bosque, 🌿 a 🌊 Mar y 🌊 a ☀️.",
     ).forEach { Text(it, color = Ink, fontSize = 14.sp) }
-    Text("Gana quien deje al rival sin cartas.", color = Ink, fontWeight = FontWeight.Bold)
+    Text("Gana quien deje al rival sin cartas o tenga más vida a los ${ArenaGame.MATCH_S.toInt()} segundos.", color = Ink, fontWeight = FontWeight.Bold)
 }
 
 // ---------- Esperando ----------
@@ -269,153 +266,11 @@ internal fun DuelWaiting(code: String?, online: Boolean?, onCancel: () -> Unit) 
     }
 }
 
-// ---------- Combate ----------
-
-@Composable
-internal fun DuelBoard(v: MatchView, onMove: (Move) -> Unit, onRematch: () -> Unit, onLeave: () -> Unit) {
-    val s = v.state
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Ronda ${s.round.coerceAtMost(DuelState.MAX_ROUNDS)}", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-            TextButton(onClick = onLeave) { Text("Salir", color = PokeRed, fontWeight = FontWeight.Bold) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SideView("Tú", s.me, s.them, Modifier.weight(1f))
-            SideView("Rival", s.them, s.me, Modifier.weight(1f))
-        }
-        RoundResult(s.last)
-        when {
-            s.outcome != Outcome.ONGOING -> Finished(v, onRematch, onLeave)
-            v.ended != null -> Panel {
-                Text(if (v.ended == DuelError.LEFT) "Tu rival se ha ido" else "Se ha cortado la conexión", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Black)
-                DuelButton("Volver", Purple, true, Modifier.fillMaxWidth(), onLeave)
-            }
-            else -> Moves(v, onMove)
-        }
-    }
-}
-
-@Composable
-private fun SideView(title: String, side: Side, other: Side, modifier: Modifier) {
-    val f = side.fighter
-    val life by animateFloatAsState(side.activeLife.toFloat() / f.maxLife, label = "vida")
-    Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(CardWhite).border(4.dp, clanColor(f.clan), RoundedCornerShape(18.dp)).padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = Ink, fontWeight = FontWeight.Black, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            Text("⭐".repeat(side.stars) + "☆".repeat(DuelState.MAX_STARS - side.stars), color = Muted, fontSize = 14.sp)
-        }
-        DuelCard(
-            f.imageUrl, f.clan,
-            Modifier.padding(vertical = 4.dp).fillMaxWidth(0.82f).alpha(if (side.activeLife > 0) 1f else 0.35f)
-        )
-        Text(f.name, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        LinearProgressIndicator(
-            progress = { life }, color = if (life > 0.35f) Green else PokeRed, trackColor = SkyDeep, drawStopIndicator = {},
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).height(12.dp).clip(RoundedCornerShape(6.dp))
-        )
-        Text("❤️ ${side.activeLife}   💪 ${f.strength}   ${f.clan.icon}", color = Ink, fontSize = 13.sp, maxLines = 1)
-        if (side.activeLife > 0 && other.activeLife > 0 && f.clan.beats(other.fighter.clan)) Text("¡Ventaja de ${f.clan.label}!", color = Orange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Row(Modifier.padding(top = 2.dp)) {
-            side.life.forEach { Text(if (it > 0) "🟢" else "✖️", fontSize = 13.sp, modifier = Modifier.padding(horizontal = 2.dp)) }
-        }
-    }
-}
-
-@Composable
-private fun RoundResult(r: Round?) {
-    val pop = remember { Animatable(1f) }
-    LaunchedEffect(r?.number) {
-        if (r == null) return@LaunchedEffect
-        pop.snapTo(0.6f)
-        pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
-    }
-    Column(
-        Modifier.fillMaxWidth().scale(pop.value).clip(RoundedCornerShape(18.dp)).background(Ink).padding(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (r == null) {
-            Text("¡Empieza el choque!", color = Yellow, fontSize = 20.sp, fontWeight = FontWeight.Black)
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(moveIcon(r.mine), fontSize = 34.sp)
-                Text("contra", color = Color.White, fontSize = 13.sp)
-                Text(moveIcon(r.theirs), fontSize = 34.sp)
-            }
-            Text(describe(r), color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        }
-    }
-}
-
-internal fun describe(r: Round): String {
-    val lines = mutableListOf<String>()
-    lines += when {
-        r.damageToThem > 0 && r.damageToMe > 0 -> "¡Choque! Quitas ${r.damageToThem} y pierdes ${r.damageToMe}"
-        r.damageToThem > 0 -> "¡Bien! Quitas ${r.damageToThem} de vida"
-        r.damageToMe > 0 -> "¡Ay! Pierdes ${r.damageToMe} de vida"
-        else -> "Nadie se hace daño"
-    }
-    if (r.theirKnockout) lines += "¡${r.theirFighter.name} del rival se retira!"
-    if (r.myKnockout) lines += "Tu ${r.myFighter.name} se retira"
-    return lines.joinToString("\n")
-}
-
-@Composable
-private fun Moves(v: MatchView, onMove: (Move) -> Unit) = Panel {
-    val me = v.state.me
-    val waiting = v.myMove != null
-    Text(
-        when {
-            waiting -> "Has elegido ${moveIcon(v.myMove!!)}. Esperando al rival..."
-            v.rivalReady -> "¡Tu rival ya ha elegido! Te toca"
-            else -> "Elige tu jugada"
-        },
-        color = if (v.rivalReady && !waiting) Orange else Ink, fontWeight = FontWeight.Black, fontSize = 17.sp
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        DuelButton("⚔️\nGolpe", PokeRed, !waiting, Modifier.weight(1f)) { onMove(Move.Hit) }
-        DuelButton("🛡️\nEscudo", Color(0xFF2F8FD8), !waiting, Modifier.weight(1f)) { onMove(Move.Guard) }
-        DuelButton("🌀\nTruco", Purple, !waiting, Modifier.weight(1f)) { onMove(Move.Trick) }
-    }
-    val canSuper = me.canPlay(Move.Super)
-    DuelButton(
-        if (canSuper) "🌟 ¡SÚPER!" else "🌟 Súper: necesitas ${DuelState.SUPER_COST} ⭐",
-        Orange, !waiting && canSuper, Modifier.fillMaxWidth()
-    ) { onMove(Move.Super) }
-    me.team.indices.filter { me.canPlay(Move.Swap(it)) }.forEach { i ->
-        DuelButton("🔄 Sacar a ${me.team[i].name} (❤️${me.life[i]})", Green, !waiting, Modifier.fillMaxWidth()) { onMove(Move.Swap(i)) }
-    }
-}
-
-@Composable
-private fun Finished(v: MatchView, onRematch: () -> Unit, onLeave: () -> Unit) = Panel {
-    val (title, color) = when (v.state.outcome) {
-        Outcome.WIN -> "🏆 ¡Has ganado!" to Green
-        Outcome.LOSE -> "¡Casi! Esta vez gana tu rival" to Purple
-        else -> "🤝 ¡Empate!" to Orange
-    }
-    Text(title, color = color, fontSize = 26.sp, fontWeight = FontWeight.Black)
-    when {
-        v.ended != null -> Text("Tu rival se ha ido.", color = Muted)
-        v.iWantRematch -> Text("Esperando a que tu rival quiera la revancha...", color = Muted)
-        else -> {
-            if (v.rivalWantsRematch) Text("¡Tu rival quiere la revancha!", color = Orange, fontWeight = FontWeight.Bold)
-            DuelButton("⚔️ Revancha", PokeRed, true, Modifier.fillMaxWidth(), onRematch)
-        }
-    }
-    DuelButton("Volver", Purple, true, Modifier.fillMaxWidth(), onLeave)
-}
-
 // ---------- Piezas ----------
 
 /** La carátula guardada en el baúl; si no hay o no carga, el emblema de su clan. */
 @Composable
-private fun DuelCard(imageUrl: String?, clan: Clan, modifier: Modifier, large: Boolean = true) {
+internal fun DuelCard(imageUrl: String?, clan: Clan, modifier: Modifier, large: Boolean = true) {
     val url = cardImageUrl(imageUrl, large)
     var failed by remember(url) { mutableStateOf(false) }
     val shape = modifier.aspectRatio(63f / 88f).clip(RoundedCornerShape(10.dp))
@@ -433,7 +288,7 @@ private fun Panel(content: @Composable () -> Unit) = Column(
 ) { content() }
 
 @Composable
-private fun DuelButton(text: String, color: Color, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun DuelButton(text: String, color: Color, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Text(
         text, color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp, textAlign = TextAlign.Center,
         modifier = modifier.alpha(if (enabled) 1f else 0.4f).clip(RoundedCornerShape(16.dp)).background(color)
@@ -441,15 +296,7 @@ private fun DuelButton(text: String, color: Color, enabled: Boolean, modifier: M
     )
 }
 
-private fun moveIcon(m: Move): String = when (m) {
-    Move.Hit -> "⚔️"
-    Move.Guard -> "🛡️"
-    Move.Trick -> "🌀"
-    Move.Super -> "🌟"
-    is Move.Swap -> "🔄"
-}
-
-private fun clanColor(c: Clan): Color = when (c) {
+internal fun clanColor(c: Clan): Color = when (c) {
     Clan.SOL -> Orange
     Clan.BOSQUE -> Color(0xFF4CC46B)
     Clan.MAR -> Color(0xFF3FA9F5)

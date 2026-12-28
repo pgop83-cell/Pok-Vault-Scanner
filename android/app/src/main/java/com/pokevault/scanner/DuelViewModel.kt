@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.lifecycle.AndroidViewModel
 import com.pokevault.core.CardKind
+import com.pokevault.core.duel.ArenaGame
 import com.pokevault.core.duel.Clan
 import com.pokevault.core.duel.DuelError
 import com.pokevault.core.duel.DuelException
@@ -13,8 +14,8 @@ import com.pokevault.core.duel.DuelHost
 import com.pokevault.core.duel.DuelMatch
 import com.pokevault.core.duel.Fighter
 import com.pokevault.core.duel.LanHost
-import com.pokevault.core.duel.MatchView
-import com.pokevault.core.duel.Move
+import com.pokevault.core.duel.Level
+import com.pokevault.core.duel.Practice
 import com.pokevault.core.duel.Relay
 import com.pokevault.core.duel.RoomCode
 import com.pokevault.scanner.data.CardEntity
@@ -28,13 +29,23 @@ import java.net.Socket
 import kotlin.concurrent.thread
 import kotlin.random.Random
 
+/** Una partida en pantalla, contra otro móvil o contra la app. */
+class DuelSession internal constructor(
+    val game: ArenaGame,
+    /** Contra la app: si se sale un momento, la partida espera. */
+    val practice: Boolean,
+    private val advance: (Float) -> Unit,
+) {
+    fun step(seconds: Float) = advance(if (practice) seconds.coerceAtMost(0.05f) else seconds)
+}
+
 sealed interface DuelUi {
     /** Eligiendo equipo. [error] explica por qué no salió el último intento. */
     data class Lobby(val error: String? = null) : DuelUi
     /** Esperando al rival; [code] es null mientras se prepara la sala. */
     data class Waiting(val code: String?, val online: Boolean) : DuelUi
     data object Joining : DuelUi
-    data class Playing(val view: MatchView) : DuelUi
+    class Playing(val session: DuelSession) : DuelUi
 }
 
 class DuelViewModel(app: Application) : AndroidViewModel(app) {
@@ -64,22 +75,24 @@ class DuelViewModel(app: Application) : AndroidViewModel(app) {
             }
             id == attempt
         }
-        if (mine) play(id, room.accept(team.map(::fighter)) { show(id, it) }) else room.close()
+        if (mine) play(id, room.accept(team.map(::fighter))) else room.close()
     }
 
     fun joinRoom(team: List<CardEntity>, code: String) = begin(DuelUi.Joining) { id ->
         val fighters = team.map(::fighter)
-        val onChange = { v: MatchView -> show(id, v) }
         when (val target = RoomCode.decode(code)) {
             null -> fail(id, "Al código le falta alguna letra: son ${RoomCode.LENGTH}.")
-            is RoomCode.Target.Lan -> play(id, DuelMatch.joinLan(target.ip, target.room, fighters, newSocket = ::wifiSocket, onChange = onChange))
-            is RoomCode.Target.Online -> play(id, Relay.join(target.code, fighters, onChange = onChange))
+            is RoomCode.Target.Lan -> play(id, DuelMatch.joinLan(target.ip, target.room, fighters, newSocket = ::wifiSocket))
+            is RoomCode.Target.Online -> play(id, Relay.join(target.code, fighters))
         }
     }
 
-    fun move(m: Move) { synchronized(lock) { match }?.play(m) }
-
-    fun rematch() { synchronized(lock) { match }?.rematch() }
+    /** Contra la app, que juega con otras cartas del mismo baúl (o las mismas, si no hay más). */
+    fun practice(team: List<CardEntity>, all: List<CardEntity>, level: Level) {
+        val rivals = (all.filter { it !in team }.shuffled() + team.shuffled()).take(team.size)
+        val p = Practice(team.map(::fighter), rivals.map(::fighter), level)
+        reset(DuelUi.Playing(DuelSession(p.game, practice = true, p::step)))
+    }
 
     /** Cancela lo que haya en marcha y vuelve a elegir equipo. */
     fun leave() { reset(DuelUi.Lobby()) }
@@ -118,14 +131,12 @@ class DuelViewModel(app: Application) : AndroidViewModel(app) {
             if (id == attempt) {
                 match = m
                 host = null
+                val game = ArenaGame(m.myTeam, m.rivalTeam, m)
+                _ui.value = DuelUi.Playing(DuelSession(game, practice = false, game::step))
             }
             id == attempt
         }
         if (mine) m.start() else m.leave()
-    }
-
-    private fun show(id: Int, v: MatchView) = synchronized(lock) {
-        if (id == attempt) _ui.value = DuelUi.Playing(v)
     }
 
     private fun fail(id: Int, message: String) = synchronized(lock) {
