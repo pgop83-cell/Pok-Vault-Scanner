@@ -110,17 +110,17 @@ class OnlineHost internal constructor(
 }
 
 /** Clave de cifrado y nombre del canal, los dos sacados del código de la sala. */
-internal class RoomKeys(code: String) {
+internal class RoomKeys(code: String, game: String = "choque") {
     private val key: SecretKeySpec
     private val channel: String
     private val random = SecureRandom()
 
     init {
         // SHA-1 aquí es solo la base de PBKDF2; la variante con SHA-256 no existe en Android 7.
-        val spec = PBEKeySpec(RoomCode.clean(code).toCharArray(), "PokeVault choque v1".toByteArray(), 60_000, 256)
+        val spec = PBEKeySpec(RoomCode.clean(code).toCharArray(), "PokeVault $game v1".toByteArray(), 60_000, 256)
         val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).encoded
         key = SecretKeySpec(bytes, 0, 16, "AES")
-        channel = "pokevault/choque/" + bytes.drop(16).joinToString("") { "%02x".format(it) }
+        channel = "pokevault/$game/" + bytes.drop(16).joinToString("") { "%02x".format(it) }
     }
 
     fun topic(toHost: Boolean) = "$channel/${if (toHost) "a" else "b"}"
@@ -244,6 +244,7 @@ internal class MqttConnection(broker: Relay.Broker) {
     private val socket: Socket
     private val input: DataInputStream
     private val output: OutputStream
+    private var packetId = 1
 
     init {
         val plain = Socket()
@@ -288,6 +289,50 @@ internal class MqttConnection(broker: Relay.Broker) {
     fun publish(topic: String, payload: ByteArray) = send(0x30, text(topic) + payload)
 
     fun ping() = send(0xC0, ByteArray(0))
+
+    /** Deja [payload] guardado en el servidor para quien se conecte más tarde, y espera a que confirme que lo tiene. */
+    fun store(topic: String, payload: ByteArray) {
+        val id = ++packetId
+        send(0x33, text(topic) + byteArrayOf((id shr 8).toByte(), id.toByte()) + payload)
+        socket.soTimeout = CONNECT_MS
+        while (true) {
+            val (type, body) = packet()
+            if (type == 0x40 && body.size == 2 && (body[0].toInt() and 0xFF shl 8 or (body[1].toInt() and 0xFF)) == id) return
+        }
+    }
+
+    /** Lo que hay guardado en cada canal. Los que no tienen nada no aparecen: eso solo se sabe porque no llega. */
+    fun stored(topics: List<String>, quietMs: Int = 2_500): Map<String, ByteArray> {
+        val id = ++packetId
+        send(0x82, byteArrayOf((id shr 8).toByte(), id.toByte()) + topics.fold(ByteArray(0)) { all, t -> all + text(t) + byteArrayOf(0) })
+        val found = mutableMapOf<String, ByteArray>()
+        var end = System.nanoTime() + CONNECT_MS * 1_000_000L
+        while (found.size < topics.size) {
+            val left = (end - System.nanoTime()) / 1_000_000L
+            if (left <= 0) break
+            socket.soTimeout = left.toInt().coerceAtLeast(1)
+            val (type, body) = try {
+                packet()
+            } catch (_: SocketTimeoutException) {
+                break
+            }
+            when (type and 0xF0) {
+                0x90 -> {
+                    if (body.size != 2 + topics.size || body.drop(2).any { it.toInt() and 0x80 != 0 }) throw IOException("Suscripción rechazada")
+                    end = System.nanoTime() + quietMs * 1_000_000L
+                }
+                0x30 -> {
+                    if (body.size < 2) continue
+                    val size = (body[0].toInt() and 0xFF shl 8) or (body[1].toInt() and 0xFF)
+                    val from = 2 + size + if (type and 0x06 != 0) 2 else 0
+                    if (from > body.size) continue
+                    val topic = String(body, 2, size, Charsets.UTF_8)
+                    if (topic in topics) found[topic] = body.copyOfRange(from, body.size)
+                }
+            }
+        }
+        return found
+    }
 
     /** Contenido del siguiente mensaje publicado, o null si era otra cosa. */
     fun receive(timeoutMs: Int): ByteArray? {
