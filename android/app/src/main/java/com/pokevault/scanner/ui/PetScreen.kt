@@ -55,12 +55,14 @@ fun PetScreen() {
         factory = { ctx ->
             val loader = WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(ctx))
+                .addPathHandler("/res/", WebViewAssetLoader.ResourcesPathHandler(ctx)) // las letras de la app
                 .build()
             WebView(ctx).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
-                setBackgroundColor(0xFF0B132B.toInt())
+                // Transparente: detrás se ve el mundo elegido por el niño.
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 addJavascriptInterface(NativeApi(ctx.applicationContext), "PokeVaultNative")
                 webViewClient = object : WebViewClient() {
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =

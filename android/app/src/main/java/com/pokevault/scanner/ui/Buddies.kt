@@ -44,7 +44,7 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-/** Pokémon animados que acompañan al niño. Los GIF van dentro de la app (assets/buddies). */
+/** Pokémon que acompañan al niño. Sus imágenes van dentro de la app. */
 data class Buddy(val dex: Int, val name: String)
 
 object Buddies {
@@ -58,13 +58,19 @@ object Buddies {
 
     fun random(except: Int? = null): Buddy = all.filter { it.dex != except }.random()
 
-    fun assetUrl(b: Buddy) = "file:///android_asset/buddies/${b.dex}.gif"
+    private const val SPRITES = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other"
 
-    /** GIF animado de cualquier Pokémon (para el que se acaba de escanear). */
-    fun spriteUrl(dex: Int) = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/showdown/$dex.gif"
+    /** Imágenes grandes de un Pokémon, de la mejor a la de respaldo. Las de assets no necesitan internet. */
+    fun imageUrls(dex: Int, shiny: Boolean = false): List<String> = buildList {
+        val file = "%03d%s.webp".format(java.util.Locale.US, dex, if (shiny) "s" else "")
+        if (dex in 1..151) add("file:///android_asset/pet/hd/$file")
+        else if (!shiny && all.any { it.dex == dex }) add("file:///android_asset/buddies/$file")
+        add("$SPRITES/home/${if (shiny) "shiny/" else ""}$dex.png")
+        add(artworkUrl(dex))
+    }
 
     /** Ilustración oficial grande, como respaldo si la carta no tiene imagen. */
-    fun artworkUrl(dex: Int) = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/$dex.png"
+    fun artworkUrl(dex: Int) = "$SPRITES/official-artwork/$dex.png"
 
     val thanks = listOf(
         "¡Muchas gracias por escanear, entrenador!",
@@ -92,6 +98,7 @@ object Buddies {
         "¡Mira qué baúl tan bonito tienes!",
         "¡Toca la estrella para marcar tus favoritas!",
         "¡Consigue todas las insignias!",
+        "¡Llena la barra de estrellas y abre un baúl!",
         "¿Cuál es tu carta favorita?",
         "¡Vamos a por la carta más valiosa!",
         "¡Me encanta jugar contigo!",
@@ -117,35 +124,6 @@ object ThanksClips {
     }
 }
 
-/** Un Pokémon animado. */
-@Composable
-fun BuddyGif(url: String, size: Dp, modifier: Modifier = Modifier) {
-    AsyncImage(
-        model = url,
-        contentDescription = null,
-        contentScale = ContentScale.Fit,
-        filterQuality = FilterQuality.None,
-        modifier = modifier.size(size)
-    )
-}
-
-/** Bocadillo de cómic con el texto. */
-@Composable
-fun SpeechBubble(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        color = Ink,
-        fontSize = 15.sp,
-        fontWeight = FontWeight.Bold,
-        modifier = modifier
-            .widthIn(max = 230.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color.White)
-            .border(3.dp, Ink, RoundedCornerShape(18.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-    )
-}
-
 /** Pokémon con bocadillo, uno al lado del otro. */
 @Composable
 fun BuddyWithBubble(buddy: Buddy, text: String, size: Dp = 72.dp, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
@@ -154,8 +132,8 @@ fun BuddyWithBubble(buddy: Buddy, text: String, size: Dp = 72.dp, modifier: Modi
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
-        BuddyGif(Buddies.assetUrl(buddy), size)
-        SpeechBubble(text)
+        PokeArt(buddy.dex, size)
+        SpeechBubble(text, Modifier.weight(1f, fill = false))
     }
 }
 
@@ -188,47 +166,7 @@ fun BoxScope.PeekabooBuddy(enabled: Boolean) {
         exit = slideOutVertically { it } + fadeOut(),
         modifier = Modifier.align(if (fromLeft) Alignment.BottomStart else Alignment.BottomEnd).padding(12.dp)
     ) {
-        BuddyWithBubble(buddy, phrase, size = 80.dp, onClick = { visible = false })
-    }
-}
-
-/** Dibujitos de fondo: estrellitas, nubes y bolitas, muy suaves. */
-@Composable
-fun DoodleBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    val seeds = remember { List(26) { Triple(Random.nextFloat(), Random.nextFloat(), Random.nextInt(3)) } }
-    Box(modifier.background(Sky)) {
-        Canvas(Modifier.fillMaxSize()) {
-            seeds.forEach { (fx, fy, kind) ->
-                val c = Offset(fx * size.width, fy * size.height)
-                when (kind) {
-                    0 -> { // bolita con raya
-                        val r = 26f
-                        drawCircle(Color(0x22FF5A5F), r, c)
-                        drawLine(Color(0x2222304F), Offset(c.x - r, c.y), Offset(c.x + r, c.y), 4f)
-                        drawCircle(Color(0x2222304F), r, c, style = Stroke(4f))
-                        drawCircle(Color(0x55FFFFFF), 7f, c)
-                    }
-                    1 -> { // estrella sencilla
-                        val path = androidx.compose.ui.graphics.Path()
-                        for (i in 0 until 10) {
-                            val ang = Math.PI / 5 * i - Math.PI / 2
-                            val rr = if (i % 2 == 0) 22f else 9f
-                            val x = c.x + (rr * kotlin.math.cos(ang)).toFloat()
-                            val y = c.y + (rr * kotlin.math.sin(ang)).toFloat()
-                            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                        }
-                        path.close()
-                        drawPath(path, Color(0x33FFC93C))
-                    }
-                    else -> { // nube
-                        drawCircle(Color(0x66FFFFFF), 22f, c)
-                        drawCircle(Color(0x66FFFFFF), 28f, Offset(c.x + 26f, c.y - 8f))
-                        drawCircle(Color(0x66FFFFFF), 20f, Offset(c.x + 52f, c.y))
-                    }
-                }
-            }
-        }
-        content()
+        BuddyWithBubble(buddy, phrase, size = 104.dp, onClick = { visible = false })
     }
 }
 
@@ -264,7 +202,7 @@ fun CardImage(base: String?, dexId: Int?, modifier: Modifier = Modifier, large: 
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                BuddyGif(Buddies.assetUrl(Buddies.all.first()), 64.dp)
+                PokeArt(25, 72.dp)
                 Text("Buscando\nimagen...", color = Ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         }

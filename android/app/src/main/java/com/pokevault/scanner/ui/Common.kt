@@ -25,9 +25,11 @@ fun euros(v: Double): String = String.format(es, "%.2f €", v)
  * URL de imagen de una carta. TCGdex da una URL base a la que se añade la calidad;
  * las copias importadas pueden traer ya una URL completa.
  */
-fun cardImageUrl(base: String?, large: Boolean = false): String? {
+fun cardImageUrl(base: String?, large: Boolean = true): String? {
     if (base.isNullOrBlank()) return null
     val lower = base.lowercase()
+    // Copias antiguas con la miniatura (245 px): pedir la grande (600 px).
+    if (large && lower.endsWith("/low.webp")) return base.dropLast("/low.webp".length) + "/high.webp"
     if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".webp")) return base
     return if (large) "$base/high.webp" else "$base/low.webp"
 }

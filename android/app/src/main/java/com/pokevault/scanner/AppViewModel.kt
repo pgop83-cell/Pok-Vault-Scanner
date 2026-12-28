@@ -2,8 +2,6 @@ package com.pokevault.scanner
 
 import android.app.Application
 import android.content.Context
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,18 +12,25 @@ import com.pokevault.core.Matching
 import com.pokevault.core.OcrParser
 import com.pokevault.core.Price
 import com.pokevault.core.Pricing
+import com.pokevault.core.Prize
+import com.pokevault.core.RewardState
+import com.pokevault.core.StarSource
 import com.pokevault.core.TcgBrief
 import com.pokevault.core.TcgCard
 import com.pokevault.core.Variant
+import com.pokevault.core.World
 import com.pokevault.scanner.data.AppDatabase
 import com.pokevault.scanner.data.Backup
 import com.pokevault.scanner.data.CardEntity
+import com.pokevault.scanner.data.RewardStore
 import com.pokevault.scanner.data.ValueSnapshot
 import com.pokevault.scanner.data.WishEntity
+import com.pokevault.scanner.data.badgesOf
 import com.pokevault.scanner.net.SetDetail
 import com.pokevault.scanner.net.SetInfo
 import com.pokevault.scanner.net.TcgdexClient
 import com.pokevault.scanner.ui.PetBridge
+import com.pokevault.scanner.ui.Sfx
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -53,7 +58,14 @@ sealed interface ScanState {
 }
 
 /** Datos para la animación de celebración al guardar una carta. */
-data class Celebration(val name: String, val imageUrl: String?, val priceEur: Double, val repeated: Int, val dexId: Int? = null)
+data class Celebration(
+    val name: String, val imageUrl: String?, val priceEur: Double, val repeated: Int, val dexId: Int? = null,
+    /** Estrellas de premio ganadas con esta carta. */
+    val stars: Int = 0,
+)
+
+/** Aviso de "+N estrellas" que sube por la pantalla. [id] distingue dos avisos iguales seguidos. */
+data class StarGain(val stars: Int, val id: Long)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -94,6 +106,55 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val celebrate: StateFlow<Celebration?> = _celebrate.asStateFlow()
     fun endCelebration() { _celebrate.value = null }
 
+    // ---------- Premios ----------
+
+    private val rewardStore = RewardStore(app)
+    private val _rewards = MutableStateFlow(rewardStore.load())
+    /** Estrellas, baúles por abrir, pegatinas y mundos. */
+    val rewards: StateFlow<RewardState> = _rewards.asStateFlow()
+
+    private val _starGain = MutableStateFlow<StarGain?>(null)
+    val starGain: StateFlow<StarGain?> = _starGain.asStateFlow()
+
+    fun today(): String = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+
+    private fun setRewards(s: RewardState) {
+        if (s == _rewards.value) return
+        _rewards.value = s
+        rewardStore.save(s)
+    }
+
+    /** Suma estrellas y devuelve cuántas han sido (0 si ya se llegó al tope de hoy). */
+    private fun earn(source: StarSource, announce: Boolean = true): Int {
+        val before = _rewards.value
+        val after = before.earn(source, today())
+        val gain = (after.chests - before.chests) * RewardState.STARS_PER_CHEST + after.stars - before.stars
+        setRewards(after)
+        if (gain > 0 && announce) {
+            _starGain.value = StarGain(gain, System.nanoTime())
+            Sfx.play("star")
+        }
+        return gain
+    }
+
+    /** Recoge el regalo del día (un baúl). */
+    fun claimGift() = setRewards(_rewards.value.claimGift(today()))
+
+    /** Abre un baúl; el premio queda guardado en ese momento. */
+    fun openChest(): Prize? {
+        val (next, prize) = _rewards.value.open() ?: return null
+        setRewards(next)
+        return prize
+    }
+
+    /** Ha explotado un globo. */
+    fun popBalloon() { earn(StarSource.BALLOON) }
+
+    /** Hay que llamarla una vez por partida terminada contra otro niño. */
+    fun duelFinished(won: Boolean) { earn(if (won) StarSource.DUEL_WON else StarSource.DUEL_PLAYED) }
+
+    fun chooseWorld(w: World) = setRewards(_rewards.value.chooseWorld(w))
+
     private val _busy = MutableStateFlow<String?>(null)
     /** Mensaje de una tarea larga en curso (p. ej. actualizar precios), o null. */
     val busy: StateFlow<String?> = _busy.asStateFlow()
@@ -106,6 +167,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // Cartas guardadas sin imagen (p. ej. con una versión anterior): buscarles carátula.
         fillMissingCovers()
+        // Las insignias conseguidas (también las de antes de que hubiera premios) dan un baúl cada una.
+        viewModelScope.launch {
+            cards.collect { list -> setRewards(_rewards.value.unlockBadges(badgesOf(list).filter { it.unlocked }.map { it.id }.toSet())) }
+        }
     }
 
     var autoScan: Boolean
@@ -301,16 +366,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val existing = dao.findSame(s.card.id, s.variant.name)
             if (existing != null) {
                 dao.update(existing.copy(qty = existing.qty + qty, scanned = existing.scanned || scanned))
-                _celebrate.value = Celebration(s.card.name, existing.imageUrl, existing.priceEur, existing.qty + qty, s.card.dexId)
+                val stars = if (scanned) earn(StarSource.REPEATED_CARD, announce = false) else 0
+                _celebrate.value = Celebration(s.card.name, existing.imageUrl, existing.priceEur, existing.qty + qty, s.card.dexId, stars)
             } else {
                 val cover = s.card.image ?: coverFromOtherLang(s.card) ?: findCover(s.card.name, s.card.localId)
                 dao.insert(entityFrom(s.card, s.variant, s.price, qty).copy(imageUrl = cover, scanned = scanned))
-                _celebrate.value = Celebration(s.card.name, cover, s.price?.eur ?: 0.0, 0, s.card.dexId)
+                val stars = if (scanned) earn(StarSource.NEW_CARD, announce = false) else 0
+                _celebrate.value = Celebration(s.card.name, cover, s.price?.eur ?: 0.0, 0, s.card.dexId, stars)
             }
             extra.removeWish(s.card.id)
             snapshotValue()
             PetBridge.cardSaved(getApplication(), s.card.name)
-            playChime()
+            Sfx.play("saved")
             closeResult()
         }
     }
@@ -353,7 +420,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
             )
             _celebrate.value = Celebration(name.trim(), cover, priceEur, 0)
-            playChime()
+            Sfx.play("saved")
             closeResult()
         }
     }
@@ -452,7 +519,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             extra.removeWish(card.id)
             snapshotValue()
-            playChime()
+            Sfx.play("saved")
         }
     }
 
@@ -489,7 +556,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun exportTo(uri: Uri) = viewModelScope.launch {
         val ctx = getApplication<Application>()
         val ok = runCatching {
-            val json = Backup.export(dao.getAll())
+            val json = Backup.export(dao.getAll(), _rewards.value)
             ctx.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
         }.isSuccess
         _toast.value = if (ok) "Copia guardada" else "No se pudo guardar la copia"
@@ -501,6 +568,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val text = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
             val existing = dao.getAll().map { it.id }.toSet()
             val incoming = Backup.import(text)
+            // Antes que las cartas, para que las insignias de la copia no vuelvan a dar su baúl.
+            Backup.importRewards(text)?.let { setRewards(_rewards.value.merge(it)) }
             var added = 0
             incoming.forEach { if (it.id !in existing) { dao.insert(it); added++ } }
             added to (incoming.size - added)
@@ -571,20 +640,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _toast.value = "¡Carátula encontrada!"
             } else {
                 _toast.value = "No he encontrado una imagen de ${c.name}"
-            }
-        }
-    }
-
-    // ---------- Sonido ----------
-
-    private fun playChime() {
-        if (!sound) return
-        runCatching {
-            val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 70)
-            tg.startTone(ToneGenerator.TONE_PROP_ACK, 300)
-            viewModelScope.launch {
-                kotlinx.coroutines.delay(500)
-                tg.release()
             }
         }
     }

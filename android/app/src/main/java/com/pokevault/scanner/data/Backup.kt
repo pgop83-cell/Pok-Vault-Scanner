@@ -1,6 +1,7 @@
 package com.pokevault.scanner.data
 
 import com.pokevault.core.CardKind
+import com.pokevault.core.RewardState
 import com.pokevault.core.Variant
 import org.json.JSONArray
 import org.json.JSONObject
@@ -14,7 +15,7 @@ import java.util.UUID
 object Backup {
     const val FORMAT = "pokevault-android-1"
 
-    fun export(cards: List<CardEntity>): String {
+    fun export(cards: List<CardEntity>, rewards: RewardState = RewardState()): String {
         val arr = JSONArray()
         cards.forEach { c ->
             arr.put(
@@ -46,8 +47,15 @@ object Backup {
             .put("format", FORMAT)
             .put("exportedAt", System.currentTimeMillis())
             .put("cards", arr)
+            .put("rewards", JSONObject(rewards.toMap()))
             .toString(2)
     }
+
+    /** Premios de la copia, o null si no los lleva (copias antiguas o de la web). */
+    fun importRewards(text: String): RewardState? = runCatching {
+        val o = JSONObject(text).getJSONObject("rewards")
+        RewardState.fromMap(o.keys().asSequence().associateWith { o.optString(it) })
+    }.getOrNull()
 
     fun import(text: String): List<CardEntity> {
         val trimmed = text.trim()

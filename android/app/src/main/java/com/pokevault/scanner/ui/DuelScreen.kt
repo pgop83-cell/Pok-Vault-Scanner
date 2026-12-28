@@ -2,7 +2,6 @@ package com.pokevault.scanner.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -35,9 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
@@ -89,7 +87,7 @@ fun DuelScreen(vm: AppViewModel, onExit: () -> Unit, duel: DuelViewModel = viewM
         onDispose { view.keepScreenOn = false }
     }
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Sky, Color(0xFFFFE9C7))))) {
+    Box(Modifier.fillMaxSize()) {
         when (val s = ui) {
             is DuelUi.Lobby -> DuelLobby(
                 fighters, chosen, s.error,
@@ -107,7 +105,7 @@ fun DuelScreen(vm: AppViewModel, onExit: () -> Unit, duel: DuelViewModel = viewM
             )
             is DuelUi.Waiting -> DuelWaiting(s.code, s.online, onCancel = back)
             DuelUi.Joining -> DuelWaiting(null, null, onCancel = back)
-            is DuelUi.Playing -> ArenaScreen(s.session, sound = vm.sound, onLeave = back)
+            is DuelUi.Playing -> ArenaScreen(s.session, sound = vm.sound, onFinished = vm::duelFinished, onLeave = back)
         }
     }
 
@@ -147,16 +145,14 @@ internal fun DuelLobby(
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onBack) { Text("⬅️", fontSize = 22.sp) }
-                    Text("Choque de Baúles", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { help = !help }) { Text("❓", fontSize = 22.sp) }
+                ScreenHeader("Choque de Baúles", onBack) {
+                    CandyButton("?", Orange, Modifier.size(50.dp), fontSize = 24.sp, minHeight = 50.dp) { help = !help }
                 }
                 if (help) Rules()
                 error?.let {
                     Text(
                         it, color = Color.White, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(PokeRed).padding(12.dp)
+                        modifier = Modifier.fillMaxWidth().candySurface(PokeRed, PokeRed.darker(), 16.dp).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 16.dp)
                     )
                 }
                 if (cards.isEmpty()) {
@@ -181,7 +177,7 @@ internal fun DuelLobby(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = code, onValueChange = { code = RoomCode.clean(it) }, singleLine = true,
-                            placeholder = { Text("Código") },
+                            placeholder = { Text("Código") }, shape = RoundedCornerShape(18.dp),
                             textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Black, color = Ink),
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
                             modifier = Modifier.weight(1.2f)
@@ -203,11 +199,11 @@ internal fun DuelLobby(
             val pos = team.indexOfFirst { it.id == c.id }
             val clan = Clan.of(c.types)
             Column(
-                Modifier.clip(RoundedCornerShape(14.dp)).background(if (pos >= 0) Yellow else CardWhite)
-                    .border(3.dp, clanColor(clan), RoundedCornerShape(14.dp)).clickable { onToggle(c) }.padding(5.dp)
+                Modifier.candySurface(if (pos >= 0) Color(0xFFFFE36B) else Color.White, clanColor(clan), 16.dp).clip(RoundedCornerShape(16.dp))
+                    .clickable { Sfx.play("pop"); onToggle(c) }.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 9.dp)
             ) {
                 Box {
-                    DuelCard(c.imageUrl, clan, Modifier.fillMaxWidth(), large = false)
+                    DuelCard(c.imageUrl, clan, Modifier.fillMaxWidth())
                     if (pos >= 0) {
                         Text(
                             "${pos + 1}", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black,
@@ -242,11 +238,9 @@ private fun Rules() = Panel {
 
 @Composable
 internal fun DuelWaiting(code: String?, online: Boolean?, onCancel: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-    ) {
+    Box(Modifier.fillMaxSize().padding(18.dp), contentAlignment = Alignment.Center) {
+    CandyPanel(padding = 18.dp, align = Alignment.CenterHorizontally) { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Art("duel", Modifier.size(96.dp))
         if (code == null) {
             Text(if (online == null) "Buscando la sala..." else "Preparando la sala...", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Black)
         } else {
@@ -262,7 +256,8 @@ internal fun DuelWaiting(code: String?, online: Boolean?, onCancel: () -> Unit) 
             Text("Esperando a tu rival. No cierres la app.", color = Muted, textAlign = TextAlign.Center)
         }
         CircularProgressIndicator(color = Purple)
-        TextButton(onClick = onCancel) { Text("Cancelar", color = PokeRed, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        CandyButton("Cancelar", PokeRed, onClick = onCancel)
+    } }
     }
 }
 
@@ -282,19 +277,11 @@ internal fun DuelCard(imageUrl: String?, clan: Clan, modifier: Modifier, large: 
 }
 
 @Composable
-private fun Panel(content: @Composable () -> Unit) = Column(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardWhite).padding(12.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp)
-) { content() }
+private fun Panel(content: @Composable () -> Unit) = CandyPanel { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content() } }
 
 @Composable
-internal fun DuelButton(text: String, color: Color, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Text(
-        text, color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp, textAlign = TextAlign.Center,
-        modifier = modifier.alpha(if (enabled) 1f else 0.4f).clip(RoundedCornerShape(16.dp)).background(color)
-            .clickable(enabled = enabled, onClick = onClick).padding(vertical = 12.dp, horizontal = 8.dp)
-    )
-}
+internal fun DuelButton(text: String, color: Color, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    CandyButton(text, color, modifier, enabled, fontSize = 16.sp, minHeight = 52.dp, onClick = onClick)
 
 internal fun clanColor(c: Clan): Color = when (c) {
     Clan.SOL -> Orange

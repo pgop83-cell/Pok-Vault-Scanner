@@ -22,16 +22,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -77,7 +68,7 @@ fun CollectionsScreen(vm: AppViewModel) {
         vm.openSet(null)
     }
 
-    DoodleBackground(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
         when (page) {
             CollPage.SETS -> SetsList(
                 vm,
@@ -117,22 +108,13 @@ private fun SetsList(vm: AppViewModel, onOpen: (String) -> Unit, onWishlist: () 
     ) {
         item {
             Column(Modifier.padding(top = 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("📚 Colecciones", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                    BuddyGif(Buddies.assetUrl(buddy), 64.dp)
-                }
+                ScreenHeader("Colecciones") { PokeArt(buddy.dex, 76.dp) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
-                    BigButton("💝 La quiero (${wishes.size})", PokeRed, Modifier.weight(1f), onWishlist)
-                    BigButton("📊 Estadísticas", Purple, Modifier.weight(1f), onStats)
+                    BigButton("La quiero (${wishes.size})", Pink, Modifier.weight(1f), onWishlist)
+                    BigButton("Mis números", Purple, Modifier.weight(1f), onStats)
                 }
-                OutlinedTextField(
-                    value = filter, onValueChange = { filter = it }, singleLine = true,
-                    label = { Text("Buscar colección") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                )
-                FilterChip(
-                    selected = onlyStarted, onClick = { onlyStarted = !onlyStarted },
-                    label = { Text("⭐ Solo las que he empezado") }, modifier = Modifier.padding(top = 4.dp)
-                )
+                SearchField(filter, { filter = it }, "Buscar colección", Modifier.padding(top = 8.dp))
+                CandyChip("⭐ Solo las que he empezado", onlyStarted, Modifier.padding(top = 8.dp)) { onlyStarted = !onlyStarted }
             }
         }
         val list = sets
@@ -140,13 +122,13 @@ private fun SetsList(vm: AppViewModel, onOpen: (String) -> Unit, onWishlist: () 
             error -> item {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(24.dp)) {
                     SpeechBubble("No puedo cargar las colecciones. ¿Hay internet?")
-                    Button(onClick = { vm.loadSets(force = true) }, modifier = Modifier.padding(top = 10.dp)) { Text("Reintentar") }
+                    CandyButton("Reintentar", Green, Modifier.padding(top = 10.dp)) { vm.loadSets(force = true) }
                 }
             }
             list == null -> item {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(24.dp)) {
-                    CircularProgressIndicator(color = Orange)
-                    Text("Cargando colecciones...", color = Muted, modifier = Modifier.padding(top = 8.dp))
+                    PokeArt(25, 130.dp)
+                    SpeechBubble("Cargando colecciones...", Modifier.padding(top = 8.dp))
                 }
             }
             else -> {
@@ -161,14 +143,8 @@ private fun SetsList(vm: AppViewModel, onOpen: (String) -> Unit, onWishlist: () 
 }
 
 @Composable
-internal fun BigButton(text: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = modifier.height(52.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
-        shape = RoundedCornerShape(16.dp)
-    ) { Text(text, fontWeight = FontWeight.Black, fontSize = 15.sp, maxLines = 1) }
-}
+internal fun BigButton(text: String, color: Color, modifier: Modifier, onClick: () -> Unit) =
+    CandyButton(text, color, modifier, fontSize = 17.sp, minHeight = 56.dp, onClick = onClick)
 
 @Composable
 private fun SetRow(s: SetInfo, have: Int, onClick: () -> Unit) {
@@ -179,10 +155,10 @@ private fun SetRow(s: SetInfo, have: Int, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (complete) Yellow else CardWhite)
-            .clickable(onClick = onClick)
-            .padding(10.dp)
+            .candySurface(if (complete) Color(0xFFFFE97A) else Color.White, if (complete) Orange else if (have > 0) Green else Color(0xFFD8C2FF))
+            .clip(RoundedCornerShape(20.dp))
+            .clickable { Sfx.play("pop"); onClick() }
+            .padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 15.dp)
     ) {
         Box(Modifier.width(90.dp).height(48.dp), contentAlignment = Alignment.Center) {
             if (s.logo != null) {
@@ -197,10 +173,7 @@ private fun SetRow(s: SetInfo, have: Int, onClick: () -> Unit) {
                 if (complete) "🏆 ¡Completa!" else if (have > 0) "¡Llevas $have de $total!" else "$total cartas",
                 color = if (have > 0) Green else Muted, fontWeight = FontWeight.Bold, fontSize = 13.sp
             )
-            LinearProgressIndicator(
-                progress = { progress }, color = Green, trackColor = SkyDeep,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(8.dp).clip(RoundedCornerShape(4.dp))
-            )
+            CandyBar(progress, Green, Modifier.padding(top = 4.dp), height = 13.dp)
         }
         Text("${(progress * 100).toInt()}%", color = Ink, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 8.dp))
     }
@@ -228,18 +201,16 @@ private fun SetPage(vm: AppViewModel, onBack: () -> Unit) {
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(top = 8.dp)) {
-                TextButton(onClick = onBack) { Text("⬅️ Volver a colecciones", color = Ink, fontWeight = FontWeight.Bold) }
+                ScreenHeader(d?.info?.name ?: "Colección", onBack)
+                Spacer(Modifier.height(8.dp))
                 if (d == null) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(24.dp)) {
-                        BuddyGif(Buddies.assetUrl(Buddies.all.first()), 100.dp)
-                        CircularProgressIndicator(color = Orange)
+                        PokeArt(25, 130.dp)
+                        SpeechBubble("Abriendo la colección...")
                     }
                 } else {
                     SetHeader(d, d.cards.count { (qtyById[it.id] ?: 0) > 0 })
-                    FilterChip(
-                        selected = onlyMissing, onClick = { onlyMissing = !onlyMissing },
-                        label = { Text("🔍 Ver solo las que me faltan") }
-                    )
+                    CandyChip("🔍 Ver solo las que me faltan", onlyMissing, Modifier.padding(top = 8.dp)) { onlyMissing = !onlyMissing }
                 }
             }
         }
@@ -255,27 +226,15 @@ private fun SetPage(vm: AppViewModel, onBack: () -> Unit) {
     selected?.let { b ->
         val have = qtyById[b.id] ?: 0
         val wished = b.id in wishIds
-        AlertDialog(
-            onDismissRequest = { selected = null },
-            title = { Text(b.name) },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CardImage(b.image, null, Modifier.fillMaxWidth().aspectRatio(63f / 88f).clip(RoundedCornerShape(10.dp)))
-                    Text(
-                        if (have > 0) "✅ ¡Ya la tienes! (x$have)" else "Todavía no la tienes",
-                        color = if (have > 0) Green else Muted, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { vm.addFromSet(b); selected = null }) { Text(if (have > 0) "➕ Tengo otra" else "➕ ¡La tengo!") }
-            },
-            dismissButton = {
-                TextButton(onClick = { vm.toggleWish(b, d?.info?.name ?: ""); selected = null }) {
-                    Text(if (wished) "💔 Ya no la quiero" else "💝 ¡La quiero!", color = PokeRed)
-                }
-            }
-        )
+        CandyDialog(b.name, { selected = null }) {
+            CardImage(b.image, null, Modifier.fillMaxWidth(.86f).align(Alignment.CenterHorizontally).aspectRatio(63f / 88f).clip(RoundedCornerShape(14.dp)).holoShine(have > 0))
+            Text(
+                if (have > 0) "✅ ¡Ya la tienes! (x$have)" else "Todavía no la tienes",
+                color = if (have > 0) Color(0xFF14894F) else Muted, fontSize = 17.sp, fontWeight = FontWeight.Bold
+            )
+            CandyButton(if (have > 0) "¡Tengo otra!" else "¡La tengo!", Green, Modifier.fillMaxWidth()) { vm.addFromSet(b); selected = null }
+            CandyButton(if (wished) "Ya no la quiero" else "¡La quiero!", Pink, Modifier.fillMaxWidth()) { vm.toggleWish(b, d?.info?.name ?: ""); selected = null }
+        }
     }
 }
 
@@ -284,7 +243,7 @@ private fun SetHeader(d: SetDetail, have: Int) {
     val total = if (d.info.official > 0) d.info.official else d.cards.size
     val progress = if (total > 0) (have.toFloat() / total).coerceIn(0f, 1f) else 0f
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardWhite).padding(12.dp),
+        Modifier.fillMaxWidth().candySurface().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (d.info.logo != null) {
@@ -298,10 +257,7 @@ private fun SetHeader(d: SetDetail, have: Int) {
             if (have >= total && total > 0) "🏆 ¡Colección completa!" else "¡Llevas $have de $total! (${(progress * 100).toInt()}%)",
             color = Green, fontWeight = FontWeight.Black, fontSize = 18.sp, modifier = Modifier.padding(top = 6.dp)
         )
-        LinearProgressIndicator(
-            progress = { progress }, color = Green, trackColor = SkyDeep,
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(12.dp).clip(RoundedCornerShape(6.dp))
-        )
+        CandyBar(progress, Green, Modifier.padding(top = 6.dp), height = 18.dp)
         if (total - have in 1..5) {
             Text("¡Solo te faltan ${total - have}! 💪", color = Orange, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
         }
@@ -315,10 +271,10 @@ private fun SetCardTile(b: TcgBrief, have: Int, wished: Boolean, onClick: () -> 
             .clip(RoundedCornerShape(10.dp))
             .background(CardWhite)
             .then(if (have > 0) Modifier.border(3.dp, Green, RoundedCornerShape(10.dp)) else Modifier)
-            .clickable(onClick = onClick)
+            .clickable { Sfx.play("pop"); onClick() }
             .padding(3.dp)
     ) {
-        val url = cardImageUrl(b.image, large = false)
+        val url = cardImageUrl(b.image)
         if (url != null) {
             AsyncImage(
                 model = url, contentDescription = b.name, contentScale = ContentScale.Fit,
@@ -359,11 +315,10 @@ private fun WishlistPage(vm: AppViewModel, onBack: () -> Unit) {
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(top = 8.dp)) {
-                TextButton(onClick = onBack) { Text("⬅️ Volver", color = Ink, fontWeight = FontWeight.Bold) }
-                Text("💝 Las cartas que quiero", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Black)
+                ScreenHeader("Las que quiero", onBack)
                 if (wishes.isEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 16.dp)) {
-                        BuddyGif(Buddies.assetUrl(Buddies.all.first { it.dex == 39 }), 90.dp)
+                        PokeArt(39, 120.dp)
                         SpeechBubble("Entra en una colección y toca una carta que te falte para pedirla. ¡Ideal para regalos!")
                     }
                 }
@@ -371,8 +326,8 @@ private fun WishlistPage(vm: AppViewModel, onBack: () -> Unit) {
         }
         items(wishes, key = { it.tcgId }) { w ->
             Column(
-                Modifier.clip(RoundedCornerShape(16.dp)).background(CardWhite).border(3.dp, PokeRed, RoundedCornerShape(16.dp))
-                    .clickable { selected = w }.padding(6.dp)
+                Modifier.candySurface(Color.White, Pink).clip(RoundedCornerShape(20.dp))
+                    .clickable { Sfx.play("pop"); selected = w }.padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 11.dp)
             ) {
                 CardImage(w.imageUrl, null, Modifier.fillMaxWidth().aspectRatio(63f / 88f).clip(RoundedCornerShape(10.dp)))
                 Text(w.name, color = Ink, fontWeight = FontWeight.Black, maxLines = 1)
@@ -382,19 +337,11 @@ private fun WishlistPage(vm: AppViewModel, onBack: () -> Unit) {
         item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
     }
     selected?.let { w ->
-        AlertDialog(
-            onDismissRequest = { selected = null },
-            title = { Text(w.name) },
-            text = { Text("¿Ya la has conseguido?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.addFromSet(TcgBrief(w.tcgId, w.number, w.name, w.imageUrl)); selected = null
-                }) { Text("🎉 ¡Ya la tengo!") }
-            },
-            dismissButton = {
-                TextButton(onClick = { vm.removeWish(w); selected = null }) { Text("Quitar de la lista", color = PokeRed) }
-            }
-        )
+        CandyDialog(w.name, { selected = null }) {
+            Text("¿Ya la has conseguido?", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            CandyButton("¡Ya la tengo!", Green, Modifier.fillMaxWidth()) { vm.addFromSet(TcgBrief(w.tcgId, w.number, w.name, w.imageUrl)); selected = null }
+            CandyButton("Quitar de la lista", PokeRed, Modifier.fillMaxWidth()) { vm.removeWish(w); selected = null }
+        }
     }
 }
 
@@ -421,8 +368,7 @@ private fun StatsPage(vm: AppViewModel, onBack: () -> Unit) {
     LazyVerticalGrid(columns = GridCells.Fixed(1), modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(Modifier.padding(top = 8.dp)) {
-                TextButton(onClick = onBack) { Text("⬅️ Volver", color = Ink, fontWeight = FontWeight.Bold) }
-                Text("📊 Mis estadísticas", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Black)
+                ScreenHeader("Mis números", onBack)
             }
         }
         item {
@@ -435,9 +381,9 @@ private fun StatsPage(vm: AppViewModel, onBack: () -> Unit) {
         if (top != null) item {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardWhite).padding(10.dp)
+                modifier = Modifier.fillMaxWidth().candySurface().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 16.dp)
             ) {
-                CardImage(top.imageUrl, top.dexId, Modifier.width(80.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(8.dp)), large = false)
+                CardImage(top.imageUrl, top.dexId, Modifier.width(80.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(8.dp)))
                 Column(Modifier.padding(start = 12.dp)) {
                     Text("💎 Tu carta más valiosa", color = Muted, fontWeight = FontWeight.Bold)
                     Text(top.name, color = Ink, fontWeight = FontWeight.Black, fontSize = 20.sp)
@@ -455,11 +401,11 @@ private fun StatsPage(vm: AppViewModel, onBack: () -> Unit) {
 @Composable
 private fun StatBox(icon: String, value: String, label: String, color: Color, modifier: Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(color).padding(10.dp),
+        modifier.candySurface(color.lighter(.12f), color.darker(.12f)).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 13.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(icon, fontSize = 22.sp)
-        Text(value, color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp, maxLines = 1)
+        GameTitle(value, 20.sp, outline = color.darker(.55f), maxLines = 1)
         Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -468,7 +414,7 @@ private fun StatBox(icon: String, value: String, label: String, color: Color, mo
 private fun Breakdown(title: String, rows: List<Pair<String, Int>>, colorFor: (String) -> Color) {
     if (rows.isEmpty()) return
     val max = rows.maxOf { it.second }.coerceAtLeast(1)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardWhite).padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().candySurface().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 16.dp)) {
         Text(title, color = Ink, fontWeight = FontWeight.Black, fontSize = 18.sp)
         rows.take(10).forEach { (label, n) ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
@@ -487,7 +433,7 @@ private fun Breakdown(title: String, rows: List<Pair<String, Int>>, colorFor: (S
 /** Gráfica sencilla del valor del baúl por días. */
 @Composable
 private fun ValueChart(points: List<Pair<String, Double>>) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardWhite).padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().candySurface().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 16.dp)) {
         Text("📈 Cómo crece tu baúl", color = Ink, fontWeight = FontWeight.Black, fontSize = 18.sp)
         if (points.size < 2) {
             Text(

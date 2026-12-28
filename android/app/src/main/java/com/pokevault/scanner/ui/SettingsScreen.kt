@@ -1,5 +1,6 @@
 package com.pokevault.scanner.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -13,9 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -41,22 +39,20 @@ import java.util.Locale
 import kotlin.random.Random
 
 @Composable
-fun SettingsScreen(vm: AppViewModel) {
+fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
     var sound by remember { mutableStateOf(vm.sound) }
     var auto by remember { mutableStateOf(vm.autoScan) }
     var parentUnlocked by remember { mutableStateOf(false) }
 
-    DoodleBackground(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("⚙️ Ajustes", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-            BuddyGif(Buddies.assetUrl(remember { Buddies.random() }), 64.dp)
-        }
+        val buddy = remember { Buddies.random() }
+        ScreenHeader("Ajustes", onBack) { PokeArt(buddy.dex, 76.dp) }
         Section {
-            ToggleRow("🔊 Sonido al guardar", sound) { sound = it; vm.sound = it }
+            ToggleRow("🔊 Sonidos", sound) { sound = it; vm.sound = it }
             ToggleRow("⚡ Captura automática al leer la carta", auto) { auto = it; vm.autoScan = it }
         }
 
@@ -66,22 +62,21 @@ fun SettingsScreen(vm: AppViewModel) {
             ParentZone(vm)
         }
 
-        Text(
-            "PokéVault ${BuildConfig.VERSION_NAME} · Gratis, sin anuncios ni cuentas.\n" +
-                "Datos de cartas y precios: TCGdex (precios de Cardmarket). Lectura de texto dentro del móvil con ML Kit.\n" +
-                "Pokémon es una marca de Nintendo, Creatures y GAME FREAK. App no oficial.",
-            color = Muted, fontSize = 12.sp
-        )
-    }
+        Section {
+            Text(
+                "PokéVault ${BuildConfig.VERSION_NAME} · Gratis, sin anuncios ni cuentas.\n" +
+                    "Datos de cartas y precios: TCGdex (precios de Cardmarket). Lectura de texto dentro del móvil con ML Kit. " +
+                    "Letras Lilita One y Baloo 2 (licencia OFL). Imágenes de Pokémon: PokéAPI.\n" +
+                    "Pokémon es una marca de Nintendo, Creatures y GAME FREAK. App no oficial.",
+                color = Muted, fontSize = 12.sp
+            )
+        }
     }
 }
 
 @Composable
-private fun Section(content: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CardWhite).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) { content() }
+private fun Section(content: @Composable () -> Unit) = CandyPanel(padding = 14.dp) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
 
 @Composable
@@ -107,7 +102,7 @@ private fun ParentGate(onUnlock: () -> Unit) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             isError = wrong, modifier = Modifier.fillMaxWidth()
         )
-        Button(onClick = { if (answer.trim().toIntOrNull() == a * b) onUnlock() else wrong = true }) { Text("Entrar") }
+        CandyButton("Entrar", Purple, Modifier.fillMaxWidth()) { if (answer.trim().toIntOrNull() == a * b) onUnlock() else wrong = true }
     }
 }
 
@@ -129,33 +124,19 @@ private fun ParentZone(vm: AppViewModel) {
         Text("👨‍👩‍👧 Zona de padres", color = Purple, fontWeight = FontWeight.Bold, fontSize = 18.sp)
         ToggleRow("🇪🇸 Buscar primero cartas en español", spanishFirst) { spanishFirst = it; vm.spanishFirst = it }
 
-        Button(onClick = { vm.refreshPrices() }, enabled = busy == null, modifier = Modifier.fillMaxWidth()) {
-            Text(busy ?: "🔄 Actualizar precios de todo el álbum")
+        CandyButton(busy ?: "Actualizar todos los precios", Blue, Modifier.fillMaxWidth(), enabled = busy == null) { vm.refreshPrices() }
+        CandyButton("Guardar copia de seguridad", Green, Modifier.fillMaxWidth()) {
+            val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            exportLauncher.launch("pokevault-copia-$date.json")
         }
-        OutlinedButton(
-            onClick = {
-                val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-                exportLauncher.launch("pokevault-copia-$date.json")
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("⬇️ Guardar copia de seguridad", color = Ink) }
-        OutlinedButton(
-            onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("⬆️ Cargar copia (también la de la web)", color = Ink) }
-
-        OutlinedButton(onClick = { confirmWipe = !confirmWipe }, modifier = Modifier.fillMaxWidth()) {
-            Text("🗑️ Vaciar todo el álbum", color = PokeRed)
-        }
+        CandyButton("Cargar una copia", Purple, Modifier.fillMaxWidth()) { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
+        CandyButton("Vaciar todo el baúl", PokeRed, Modifier.fillMaxWidth()) { confirmWipe = !confirmWipe }
         if (confirmWipe) {
             Text("Esto borra todas las cartas de este móvil. Escribe ELIMINAR para confirmar.", color = Ink, fontSize = 13.sp)
             OutlinedTextField(value = wipeWord, onValueChange = { wipeWord = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Button(
-                onClick = { vm.deleteAll(); confirmWipe = false; wipeWord = "" },
-                enabled = wipeWord.trim() == "ELIMINAR",
-                colors = ButtonDefaults.buttonColors(containerColor = PokeRed),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Borrar todo") }
+            CandyButton("Borrar todo", PokeRed, Modifier.fillMaxWidth(), enabled = wipeWord.trim() == "ELIMINAR") {
+                vm.deleteAll(); confirmWipe = false; wipeWord = ""
+            }
         }
     }
 }

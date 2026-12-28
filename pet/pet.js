@@ -793,10 +793,13 @@
   }
 
   // Dibuja la mascota en alta resolución con animaciones hechas por código.
-  // Si la imagen HD aún no ha cargado, usa el sprite animado PMD.
+  // El sprite animado PMD (pequeño, se le ven los píxeles) solo se usa si la imagen HD no existe.
   function drawPet(ctx, n, shiny, act, x, groundY, t, opts = {}) {
     const e = preloadHd(n, shiny);
-    if (!hdReady(e)) return drawSprite(ctx, n, shiny, act, x, groundY, t, opts);
+    if (!hdReady(e)) {
+      const missing = !e || (e.alias ? e.alias.failed : e.failed);
+      return missing ? drawSprite(ctx, n, shiny, act, x, groundY, t, opts) : false;
+    }
     const img = e.ready ? e.img : e.alias.img;
     const h0 = petHeight(n) * (opts.zoom || 1);
     const w0 = h0 * img.width / img.height;
@@ -893,6 +896,15 @@
   function sceneHour() { return new Date().getHours(); }
   function isNight() { const h = sceneHour(); return h >= 21 || h < 7; }
 
+  const dot = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+  const pill = (x, y, w, h) => { ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fill(); };
+  function twinkle(x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r);
+    ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.fill();
+  }
+
   function drawScene(t) {
     const night = isNight() || (S && S.sleeping);
     const biome = !S || isEgg() ? 0 : D(S.speciesId).biome;
@@ -908,11 +920,10 @@
     ctx.fillRect(0, 0, W, GROUND);
 
     if (night) {
-      ctx.fillStyle = '#fff';
       for (let i = 0; i < 26; i++) {
         const sx = (i * 97) % W, sy = (i * 53) % 150 + 10;
         ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(t / 900 + i));
-        ctx.fillRect(sx, sy, 2, 2);
+        twinkle(sx, sy, 2 + (i % 3) * 1.4, '#fff');
       }
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#f4f1d0';
@@ -920,8 +931,13 @@
       ctx.fillStyle = '#141828';
       ctx.beginPath(); ctx.arc(309, 48, 18, 0, Math.PI * 2); ctx.fill();
     } else {
-      ctx.fillStyle = '#ffe27a';
-      ctx.beginPath(); ctx.arc(300, 56, 22, 0, Math.PI * 2); ctx.fill();
+      const glow = ctx.createRadialGradient(300, 56, 12, 300, 56, 74);
+      glow.addColorStop(0, 'rgba(255,244,170,0.95)'); glow.addColorStop(1, 'rgba(255,244,170,0)');
+      ctx.fillStyle = glow; ctx.fillRect(220, 0, 140, 134);
+      ctx.fillStyle = '#ffd23f';
+      ctx.beginPath(); ctx.arc(300, 56, 25, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffee9c';
+      ctx.beginPath(); ctx.arc(294, 50, 15, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.9)';
       for (let k = 0; k < 2; k++) {
         const cx = ((t / 60 + k * 220) % 460) - 50, cy = 60 + k * 38;
@@ -936,9 +952,9 @@
     // decorado del bioma, al fondo
     const darken = night ? 'rgba(10,14,35,0.45)' : null;
     if (biome === 1) {
-      ctx.fillStyle = '#3d8fd1'; ctx.fillRect(0, GROUND - 30, W, 30);
+      ctx.fillStyle = '#2fa6e0'; ctx.fillRect(0, GROUND - 40, W, 44);
       ctx.fillStyle = 'rgba(255,255,255,0.6)';
-      for (let i = 0; i < 6; i++) ctx.fillRect(((t / 40 + i * 70) % (W + 40)) - 20, GROUND - 22 + (i % 2) * 10, 22, 2);
+      for (let i = 0; i < 6; i++) pill(((t / 40 + i * 70) % (W + 40)) - 20, GROUND - 32 + (i % 3) * 10, 26, 4);
     } else if (biome === 2) {
       ctx.fillStyle = '#2f5d3a';
       for (let i = 0; i < 7; i++) {
@@ -951,7 +967,7 @@
       ctx.fillStyle = '#ff7a30';
       for (let i = 0; i < 8; i++) {
         const ey = GROUND - 120 - ((t / 20 + i * 37) % 110);
-        ctx.globalAlpha = 0.7; ctx.fillRect(160 + ((i * 23) % 40), ey, 3, 3);
+        ctx.globalAlpha = 0.8; dot(162 + ((i * 23) % 40), ey, 2 + (i % 3));
       }
       ctx.globalAlpha = 1;
     } else if (biome === 4) {
@@ -965,16 +981,34 @@
       for (let i = 0; i < 30; i++) {
         const fx = (i * 47 + Math.sin(t / 700 + i) * 10) % W;
         const fy = (t / 25 + i * 31) % GROUND;
-        ctx.fillRect(fx, fy, 3, 3);
+        dot(fx, fy, 1.6 + (i % 3) * 0.8);
       }
     }
-    ctx.fillStyle = BIOME_SOIL[biome] || BIOME_SOIL[0];
-    ctx.fillRect(0, GROUND, W, H - GROUND);
+    // suelo: una loma suave con su luz, y detalles según el bioma
+    const soil = BIOME_SOIL[biome] || BIOME_SOIL[0];
     if (biome === 0) {
-      ctx.fillStyle = '#5ea562';
+      ctx.fillStyle = '#a5e59a';
+      ctx.beginPath(); ctx.moveTo(0, GROUND + 6); ctx.quadraticCurveTo(80, GROUND - 58, 190, GROUND - 16);
+      ctx.quadraticCurveTo(280, GROUND - 52, W, GROUND - 22); ctx.lineTo(W, GROUND + 20); ctx.lineTo(0, GROUND + 20); ctx.fill();
+    }
+    const land = () => { ctx.beginPath(); ctx.moveTo(0, GROUND + 4); ctx.quadraticCurveTo(W / 2, GROUND - 14, W, GROUND + 4); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill(); };
+    ctx.fillStyle = soil; land();
+    const shade = ctx.createLinearGradient(0, GROUND - 8, 0, H);
+    shade.addColorStop(0, 'rgba(255,255,255,0.38)'); shade.addColorStop(0.35, 'rgba(255,255,255,0)'); shade.addColorStop(1, 'rgba(60,20,90,0.2)');
+    ctx.fillStyle = shade; land();
+    if (biome === 0 || biome === 2) {
+      ctx.strokeStyle = biome === 0 ? '#4fae58' : '#3a7544'; ctx.lineWidth = 3; ctx.lineCap = 'round';
       for (let i = 0; i < 12; i++) {
-        const gx = (i * 31 + 7) % W, gy = GROUND + 14 + (i * 17) % 70;
-        ctx.fillRect(gx, gy, 3, 8); ctx.fillRect(gx + 4, gy + 2, 3, 6); ctx.fillRect(gx - 4, gy + 3, 3, 5);
+        const gx = (i * 31 + 7) % W, gy = GROUND + 24 + (i * 17) % 66, sway = Math.sin(t / 700 + i) * 1.5;
+        ctx.beginPath();
+        for (const d of [-5, 0, 5]) { ctx.moveTo(gx + d * 0.4, gy); ctx.quadraticCurveTo(gx + d * 0.6, gy - 5, gx + d + sway, gy - (d ? 8 : 11)); }
+        ctx.stroke();
+      }
+      for (let i = 0; i < 5; i++) {
+        const fx = (i * 79 + 34) % W, fy = GROUND + 30 + (i * 23) % 54;
+        ctx.fillStyle = ['#ff8fc0', '#fff', '#ffb54a', '#c9a0ff', '#fff'][i];
+        for (let k = 0; k < 5; k++) dot(fx + Math.cos(k * 1.257) * 4, fy + Math.sin(k * 1.257) * 4, 3);
+        ctx.fillStyle = '#ffd84a'; dot(fx, fy, 2.6);
       }
     }
     if (darken) { ctx.fillStyle = darken; ctx.fillRect(0, 0, W, H); }
@@ -1451,7 +1485,7 @@
       const cell = document.createElement('div');
       cell.className = `pet-dex-cell ${reg ? 'reg' : ''}`;
       const c = document.createElement('canvas');
-      c.width = 128; c.height = 128;
+      c.width = 288; c.height = 288;
       cell.appendChild(c);
       const lbl = document.createElement('small');
       lbl.textContent = reg ? `${isShinyRegistered(n) ? '✨' : ''}${D(n).name}` : `#${String(n).padStart(3, '0')}`;
@@ -1469,7 +1503,7 @@
       b.type = 'button';
       b.className = 'pet-starter-btn';
       const c = document.createElement('canvas');
-      c.width = 192; c.height = 192;
+      c.width = 288; c.height = 288;
       b.appendChild(c);
       const s = document.createElement('span');
       s.textContent = D(n).name;

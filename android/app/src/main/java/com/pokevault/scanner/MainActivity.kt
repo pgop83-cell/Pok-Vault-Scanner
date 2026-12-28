@@ -3,43 +3,54 @@ package com.pokevault.scanner
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.pokevault.scanner.ui.AlbumScreen
-import com.pokevault.scanner.ui.CardWhite
-import com.pokevault.scanner.ui.CelebrationOverlay
-import com.pokevault.scanner.ui.CollectionsScreen
-import com.pokevault.scanner.ui.DuelScreen
-import com.pokevault.scanner.ui.PetScreen
-import com.pokevault.scanner.ui.PeekabooBuddy
-import com.pokevault.scanner.ui.Ink
-import com.pokevault.scanner.ui.Sky
-import com.pokevault.scanner.ui.ScannerScreen
-import com.pokevault.scanner.ui.SettingsScreen
-import com.pokevault.scanner.ui.Yellow
+import com.pokevault.scanner.ui.*
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,8 +58,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MaterialTheme(
+                typography = AppTypography,
                 colorScheme = lightColorScheme(
-                    primary = Color(0xFF3FA9F5),
+                    primary = Purple,
                     onPrimary = Color.White,
                     background = Sky,
                     onBackground = Ink,
@@ -58,18 +70,25 @@ class MainActivity : ComponentActivity() {
                     onSecondaryContainer = Ink,
                 )
             ) {
-                PokeVaultApp()
+                ProvideTextStyle(BaseText) { PokeVaultApp() }
             }
         }
     }
 }
 
-private val tabs = listOf("📷" to "Escáner", "🧳" to "Mi baúl", "📚" to "Colecciones", "🥚" to "Mascota", "⚙️" to "Ajustes")
+private enum class Tab(val icon: String, val label: String) {
+    HOME("nav_home", "Inicio"), SCAN("nav_scan", "Escáner"), VAULT("nav_vault", "Mi baúl"), SETS("nav_sets", "Colecciones"), PET("nav_pet", "Mascota")
+}
 
 @Composable
 fun PokeVaultApp(vm: AppViewModel = viewModel()) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var duel by rememberSaveable { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    var stickers by rememberSaveable { mutableStateOf(false) }
+    var chest by rememberSaveable { mutableStateOf(false) }
+    val rewards by vm.rewards.collectAsState()
+    val celebrating by vm.celebrate.collectAsState()
     val context = LocalContext.current
     val toast by vm.toast.collectAsState()
     LaunchedEffect(toast) {
@@ -78,38 +97,83 @@ fun PokeVaultApp(vm: AppViewModel = viewModel()) {
             vm.clearToast()
         }
     }
+    BackHandler(enabled = tab != Tab.HOME && !duel && !settings && !stickers) { tab = Tab.HOME }
+    // Pantallas a las que se entra desde la portada.
+    val inner = settings || stickers
 
-    Scaffold(
-        containerColor = Sky,
-        bottomBar = {
-            // En combate no hay pestañas, para no salirse sin querer.
-            if (!duel) NavigationBar(containerColor = CardWhite) {
-                tabs.forEachIndexed { i, (icon, label) ->
-                    NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { tab = i },
-                        icon = { Text(icon, fontSize = 22.sp) },
-                        label = { Text(label, fontSize = 11.sp, maxLines = 1) },
-                        colors = NavigationBarItemDefaults.colors(indicatorColor = Yellow)
-                    )
+    Box(Modifier.fillMaxSize().touchSparks()) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            bottomBar = {
+                // En combate no hay pestañas, para no salirse sin querer.
+                if (!duel) GameTabs(tab, rewards.chests) { tab = it; settings = false; stickers = false }
+            }
+        ) { padding ->
+            WorldBackground(rewards.world, Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().padding(padding)) {
+                    when {
+                        duel -> DuelScreen(vm, onExit = { duel = false })
+                        settings -> SettingsScreen(vm, onBack = { settings = false })
+                        stickers -> StickersScreen(vm, onChest = { chest = true }, onBack = { stickers = false })
+                        else -> when (tab) {
+                            Tab.HOME -> HomeScreen(
+                                vm, HomeActions(
+                                    scan = { tab = Tab.SCAN }, vault = { tab = Tab.VAULT }, duel = { duel = true }, stickers = { stickers = true },
+                                    settings = { settings = true }, chest = { chest = true }, gift = { vm.claimGift(); chest = true },
+                                )
+                            )
+                            // La cámara solo está encendida en la pestaña del escáner.
+                            Tab.SCAN -> ScannerScreen(vm)
+                            Tab.VAULT -> AlbumScreen(vm, onDuel = { duel = true }, onChest = { chest = true })
+                            Tab.SETS -> CollectionsScreen(vm)
+                            Tab.PET -> PetScreen()
+                        }
+                    }
+                    // Visitas sorpresa: nunca en la cámara, la mascota, el combate ni con un baúl a medio abrir.
+                    val free = !duel && !chest && celebrating == null && tab != Tab.SCAN && tab != Tab.PET
+                    PeekabooBuddy(enabled = free && (inner || tab != Tab.HOME))
+                    GiftBalloon(enabled = free, onPop = vm::popBalloon)
                 }
             }
         }
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            if (duel) {
-                DuelScreen(vm, onExit = { duel = false })
-            } else when (tab) {
-                // La cámara solo está encendida en la pestaña del escáner.
-                0 -> ScannerScreen(vm)
-                1 -> AlbumScreen(vm, onDuel = { duel = true })
-                2 -> CollectionsScreen(vm)
-                3 -> PetScreen()
-                else -> SettingsScreen(vm)
+        CelebrationOverlay(vm, onChest = { chest = true })
+        if (chest) ChestOverlay(vm, onClose = { chest = false })
+        StarGainPopup(vm)
+    }
+}
+
+/** Pestañas con dibujos: la elegida sube y crece. */
+@Composable
+private fun GameTabs(current: Tab, chests: Int, onSelect: (Tab) -> Unit) = TabBar(
+    Tab.entries.map { Triple(it.icon, it.label, if (it == Tab.VAULT && chests > 0) chests else 0) }, current.ordinal
+) { onSelect(Tab.entries[it]) }
+
+@Composable
+internal fun TabBar(tabs: List<Triple<String, String, Int>>, current: Int, onSelect: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFC79BFF), Color(0xFF8A4DF0), Color(0xFF6A2FD0))))
+            .navigationBarsPadding().height(74.dp).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        tabs.forEachIndexed { i, (icon, label, count) ->
+            val on by animateFloatAsState(if (i == current) 1f else 0f, spring(dampingRatio = .5f, stiffness = 420f), label = label)
+            Column(
+                Modifier.weight(1f).fillMaxHeight().semantics { selected = i == current; role = Role.Tab }
+                    .clickable(remember { MutableInteractionSource() }, null) { Sfx.play("pop", .6f); onSelect(i) }.padding(bottom = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom
+            ) {
+                Box {
+                    Art(icon, Modifier.size(42.dp).graphicsLayer {
+                        val s = 1f + on * .3f
+                        scaleX = s; scaleY = s
+                        translationY = -on * 9.dp.toPx()
+                    })
+                    if (count > 0) CountBadge("$count", Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp))
+                }
+                Text(
+                    label, color = if (i == current) Yellow else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                )
             }
-            // De vez en cuando aparece un Pokémon con una frase (no en la cámara ni en la mascota).
-            PeekabooBuddy(enabled = !duel && tab != 0 && tab != 3)
-            CelebrationOverlay(vm)
         }
     }
 }
