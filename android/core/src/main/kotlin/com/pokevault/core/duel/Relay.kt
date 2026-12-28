@@ -49,7 +49,7 @@ object Relay {
     }
 
     /** Entra en una sala de internet. Bloquea hasta conectar o lanza [DuelException]. */
-    fun join(code: String, team: List<Fighter>, brokers: List<Broker> = PUBLIC, onChange: (MatchView) -> Unit): DuelMatch {
+    fun join(code: String, team: List<Fighter>, brokers: List<Broker> = PUBLIC): DuelMatch {
         val target = RoomCode.decode(code) as? RoomCode.Target.Online ?: throw DuelException(DuelError.WRONG_ROOM)
         val broker = brokers.getOrNull(target.broker) ?: throw DuelException(DuelError.WRONG_VERSION)
         val wire = try {
@@ -57,7 +57,7 @@ object Relay {
         } catch (_: IOException) {
             throw DuelException(DuelError.NO_INTERNET)
         }
-        return DuelMatch.enter(wire, 0, team, onChange)
+        return DuelMatch.enter(wire, 0, team)
     }
 }
 
@@ -68,13 +68,13 @@ class OnlineHost internal constructor(
 ) : DuelHost {
     private var closed = false
 
-    override fun accept(team: List<Fighter>, onChange: (MatchView) -> Unit): DuelMatch {
+    override fun accept(team: List<Fighter>): DuelMatch {
         while (true) {
             try {
                 val hello = wire.waitForGuest()
                 if (hello.version == DuelProtocol.VERSION) {
                     wire.write(Message.Welcome(team))
-                    return DuelMatch(wire, team, hello.team, onChange)
+                    return DuelMatch(wire, team, hello.team)
                 }
                 wire.write(Message.Refused(DuelProtocol.WRONG_VERSION))
             } catch (e: IOException) {
