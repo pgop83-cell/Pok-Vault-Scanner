@@ -28,6 +28,17 @@ class OcrParserTest {
         assertEquals("Charmeleon", OcrParser.parse(lines("STAGE 1 Charmeleon HP90" to 0.04f)).name)
     }
 
+    /** Lectura real de ML Kit de una carta en español: el "FASE 1" sale como "FASEJ". */
+    @Test fun misreadStageIsNotTheName() {
+        for (stage in listOf("FASEJ", "FASEI", "FASE l", "FASE1"))
+            assertEquals("Cherrim", OcrParser.parse(lines(stage to 0.0f, "Cherrim" to 0.01f, "• Evoluciona de Cherubi" to 0.06f)).let { assertEquals(emptyList(), it.moreNames); it.name })
+        assertEquals(null, OcrParser.cleanName("BASILO"))
+        assertEquals("Basculin", OcrParser.cleanName("Basculin"))
+        assertEquals("Musharna", OcrParser.cleanName("FASE Musharna"))
+        assertEquals("Musharna", OcrParser.cleanName("FA E Musharna"))
+        assertEquals("7" to "128", OcrParser.findNumber(listOf(OcrLine("O 30C6 o07/ 128"))))
+    }
+
     @Test fun keepsModernExLowercase() {
         val h = OcrParser.parse(lines("Charizard ex PS 330" to 0.05f, "125/197" to 0.95f))
         assertEquals("Charizard ex", h.name)
@@ -44,6 +55,8 @@ class OcrParserTest {
 
     @Test fun ocrConfusions() {
         assertEquals("25" to "198", OcrParser.findNumber(listOf(OcrLine("O25/l98"))))
+        assertEquals("25" to "198", OcrParser.findNumber(listOf(OcrLine("G SVI ES 025/198"))))
+        assertEquals("25" to "198", OcrParser.findNumber(listOf(OcrLine("ES025/198"))))
         assertEquals("TG17" to "TG30", OcrParser.findNumber(listOf(OcrLine("TG17/TG30"))))
         assertEquals("SWSH50" to null, OcrParser.findNumber(listOf(OcrLine("SWSH050"))))
         assertNull(OcrParser.findNumber(listOf(OcrLine("30/3"))))
@@ -67,6 +80,36 @@ class OcrParserTest {
         acc.add(CardHints(name = "Pikachu", number = "25", total = "198"))
         assertTrue(acc.isReady())
         assertEquals("25", acc.current().number)
+    }
+
+    @Test fun oldCardExpires() {
+        val acc = HintAccumulator(window = 4)
+        repeat(4) { acc.add(CardHints(name = "Pikachu", number = "25", total = "198")) }
+        acc.add(CardHints())
+        repeat(3) { acc.add(CardHints(name = "Eevee", number = "133", total = "165")) }
+        assertEquals("Eevee", acc.current().name)
+        acc.add(CardHints(name = "Eevee", number = "133", total = "165"))
+        assertEquals(1, acc.numbers().size)
+    }
+
+    @Test fun nameAloneWaitsForTheNumber() {
+        val acc = HintAccumulator()
+        repeat(6) { acc.add(CardHints(name = "Pikachu")) }
+        assertTrue(!acc.isReady())
+    }
+
+    @Test fun zoomedStripGivesTheNumber() {
+        val card = lines("BÁSICO" to 0.02f, "Pikachu PS 60" to 0.04f, "Impactrueno 20" to 0.8f)
+        val h = OcrParser.parse(card, listOf(OcrLine("G SVI ES 025/198 ●")))
+        assertEquals("Pikachu", h.name)
+        assertEquals("25" to "198", h.number to h.total)
+        assertEquals("25" to "198", OcrParser.parse(card, listOf(OcrLine("SVI ES 025|198"))).let { it.number to it.total })
+    }
+
+    @Test fun modernPromo() {
+        val h = OcrParser.parse(lines("Pikachu PS 60" to 0.04f), listOf(OcrLine("G SVP ES 085")))
+        assertEquals("85", h.number)
+        assertEquals("svp", h.setId)
     }
 
     @Test fun pricingReverseUsesHoloSuffix() {
