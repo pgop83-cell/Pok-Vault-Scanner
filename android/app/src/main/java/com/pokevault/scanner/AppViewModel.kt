@@ -40,6 +40,26 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import android.graphics.drawable.BitmapDrawable
+import android.os.SystemClock
+import coil.imageLoader
+import coil.request.ImageRequest
+import com.pokevault.core.Catalog
+import com.pokevault.core.CatalogCard
+import com.pokevault.core.CatalogMatch
+import com.pokevault.core.Pixels
+import com.pokevault.core.VisualMatch
+import com.pokevault.scanner.data.CatalogStore
+import com.pokevault.scanner.scan.CardTextAnalyzer
+import com.pokevault.scanner.scan.toPixels
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 import java.util.UUID
 
 /** Estado de la ventana de resultado del escáner. */
@@ -161,6 +181,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val accumulator = HintAccumulator()
 
+    // ---------- Catálogo ----------
+
+    private val catalogStore = CatalogStore(app, api)
+    @Volatile private var catalog: Catalog? = null
+    private var catalogJob: Job? = null
+
+    /** La última foto de la carta que ha visto la cámara. La pone la pantalla del escáner. */
+    var cardPhoto: () -> Pixels? = { null }
+
+    /** Carga la lista de cartas guardada y, si falta o es antigua, la descarga. */
+    fun prepareCatalog() {
+        if (catalogJob?.isActive == true) return
+        catalogJob = viewModelScope.launch {
+            if (catalog == null) catalog = catalogStore.load(langs)
+            if (catalog == null || catalogStore.isOld) {
+                if (runCatching { catalogStore.download() }.isSuccess) catalog = catalogStore.load(langs) ?: catalog
+            }
+        }
+    }
+
+    /** Cuándo se empezó a leer la carta que hay delante. */
+    private var readingSince = 0L
+    private var emptyFrames = 0
+
     /** La búsqueda en curso viene de la cámara, no de un nombre escrito a mano. */
     private var fromCamera = false
 
@@ -184,7 +228,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Orden de idiomas para buscar: "es" primero o "en" primero. */
     var spanishFirst: Boolean
         get() = prefs.getBoolean("spanishFirst", true)
-        set(v) { prefs.edit().putBoolean("spanishFirst", v).apply() }
+        set(v) { prefs.edit().putBoolean("spanishFirst", v).apply(); catalog = null }
 
     private val langs: List<String> get() = if (spanishFirst) listOf("es", "en") else listOf("en", "es")
 
@@ -193,24 +237,100 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** El analizador está en pausa mientras se muestra un resultado. */
     fun isScannerPaused(): Boolean = _scan.value !is ScanState.Idle
 
-    /** Llega una lectura de un fotograma. */
+    /** Llega una lectura de un fotograma (también las vacías). Viene del hilo de la cámara. */
     fun onHints(h: CardHints) {
-        if (isScannerPaused()) return
-        accumulator.add(h)
-        _live.value = accumulator.current()
-        if (autoScan && accumulator.isReady()) {
-            identify(accumulator.current(), camera = true)
+        // La comparación con el catálogo se hace aquí, fuera del hilo de la pantalla.
+        val match: CatalogMatch?
+        val current: CardHints
+        synchronized(accumulator) {
+            if (isScannerPaused()) return
+            accumulator.add(h)
+            val now = SystemClock.elapsedRealtime()
+            emptyFrames = if (h.isEmpty) emptyFrames + 1 else 0
+            if (emptyFrames >= 3) { accumulator.reset(); readingSince = 0L }
+            else if (!h.isEmpty && readingSince == 0L) readingSince = now
+            current = accumulator.current()
+            match = if (h.isEmpty) null else catalog?.match(accumulator)
+        }
+        viewModelScope.launch {
+            if (isScannerPaused()) return@launch
+            _live.value = match?.candidates?.firstOrNull()?.let { current.copy(name = it.brief.name) } ?: current
+            if (!autoScan || h.isEmpty) return@launch
+            val waited = SystemClock.elapsedRealtime() - readingSince
+            when {
+                match?.sure != null -> choose(current, match, compare = false)
+                // El número no se deja leer: comparar el dibujo con las que se llaman así.
+                match != null && match.candidates.isNotEmpty() && waited > 3500 -> choose(current, match, compare = true)
+                catalog == null && synchronized(accumulator) { accumulator.isReady() } -> identify(current, camera = true)
+            }
         }
     }
 
     /** Botón "Capturar": busca con lo que se haya leído hasta ahora. */
     fun captureNow() {
-        val h = accumulator.current()
-        if (h.name == null && h.number == null) {
-            _toast.value = "Aún no leo la carta. Acércala un poco y que no tenga reflejos."
-            return
+        if (isScannerPaused()) return
+        val (h, match) = synchronized(accumulator) { accumulator.current() to catalog?.match(accumulator) }
+        if (match != null && match.candidates.isNotEmpty()) {
+            choose(h, match, compare = match.sure == null)
+        } else if (h.name == null) {
+            _toast.value = "Aún no leo la carta. Ponla dentro del marco y que no tenga reflejos."
+        } else {
+            identify(h, camera = true)
         }
-        identify(h, camera = true)
+    }
+
+    /** Muestra la carta reconocida con el catálogo o, si hay dudas, la que más se parece a la foto. */
+    private fun choose(h: CardHints, match: CatalogMatch, compare: Boolean) {
+        val cat = catalog ?: return
+        fromCamera = true
+        val hints = h.copy(name = match.candidates.firstOrNull()?.brief?.name ?: h.name)
+        _scan.value = ScanState.Searching(hints)
+        viewModelScope.launch {
+            val photo = if (compare) withContext(Dispatchers.Default) { cardPhoto() } else null
+            val looks = if (photo != null) compareArt(cat, match.candidates, photo) else null
+            val ordered = looks?.ordered ?: match.candidates
+            val pick = match.sure ?: looks?.winner
+            val briefs = ordered.map { it.brief.copy(image = cat.imageOf(it)) }
+            pendingLang = ordered.firstOrNull()?.lang ?: langs.first()
+            pickLang = ordered.associate { it.brief.id to it.lang }
+            _scan.value = if (pick != null) {
+                val card = runCatching { api.card(pick.brief.id, pick.lang) }.getOrNull()
+                if (card != null) selected(hints, card, briefs.filter { it.id != card.id }.take(40))
+                else ScanState.NotFound(hints, "He reconocido a ${pick.brief.name}, pero no hay conexión. Revisa el wifi y vuelve a intentarlo.")
+            } else {
+                ScanState.Candidates(hints, briefs.take(40), "Creo que es una de estas. ¡Toca la tuya!")
+            }
+        }
+    }
+
+    private class Looks(val ordered: List<CatalogCard>, val winner: CatalogCard?)
+
+    /** Ordena las candidatas por parecido con la foto. Hay ganadora si destaca con claridad. */
+    private suspend fun compareArt(cat: Catalog, cards: List<CatalogCard>, photo: Pixels): Looks {
+        val ctx = getApplication<Application>()
+        val shot = withContext(Dispatchers.Default) { VisualMatch.photo(photo, CardTextAnalyzer.CARD_FRACTION) }
+        val gate = Semaphore(8)
+        val scores = ConcurrentHashMap<String, Float>()
+        val pool = cards.take(120)
+        // Con mala conexión se compara lo que haya dado tiempo a bajar.
+        withTimeoutOrNull(7000) {
+            pool.map { c ->
+                launch(Dispatchers.Default) {
+                    gate.withPermit {
+                        val url = TcgdexClient.smallImage(cat.imageOf(c)) ?: return@withPermit
+                        val req = ImageRequest.Builder(ctx).data(url).allowHardware(false).build()
+                        val bmp = (ctx.imageLoader.execute(req).drawable as? BitmapDrawable)?.bitmap ?: return@withPermit
+                        scores[c.brief.id] = VisualMatch.score(shot, VisualMatch.reference(bmp.toPixels()))
+                    }
+                }
+            }.joinAll()
+        }
+        val ordered = cards.sortedByDescending { scores[it.brief.id] ?: -1f }
+        val ranked = ordered.mapNotNull { scores[it.brief.id] }
+        // Solo se decide si se han comparado todas las que tienen imagen: una sin bajar podría ser la buena.
+        val complete = cards.all { scores.containsKey(it.brief.id) || cat.imageOf(it) == null }
+        val clear = complete && VisualMatch.isClear(ranked)
+        return Looks(ordered, ordered.firstOrNull().takeIf { clear })
     }
 
     fun manualSearch(name: String, number: String) {
@@ -228,13 +348,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun closeResult() {
-        accumulator.reset()
+        synchronized(accumulator) { accumulator.reset(); readingSince = 0L; emptyFrames = 0 }
         _live.value = CardHints()
         _scan.value = ScanState.Idle
     }
 
     private fun identify(h: CardHints, camera: Boolean) {
         fromCamera = camera
+        pickLang = emptyMap()
         _scan.value = ScanState.Searching(h)
         viewModelScope.launch {
             try {
@@ -310,6 +431,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private var pendingLang = "es"
 
+    /** Idioma de cada candidata del catálogo, que puede mezclar los dos. */
+    private var pickLang: Map<String, String> = emptyMap()
+
     /** Primero los nombres que coinciden exactamente y las colecciones más recientes. */
     private fun sortBriefs(briefs: List<TcgBrief>, h: CardHints): List<TcgBrief> {
         val wanted = h.name?.lowercase()
@@ -341,7 +465,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
             else -> emptyList()
         }.filter { it.id != brief.id }
-        val lang = (current as? ScanState.Selected)?.card?.lang ?: pendingLang
+        val lang = pickLang[brief.id] ?: (current as? ScanState.Selected)?.card?.lang ?: pendingLang
         _scan.value = ScanState.Searching(h)
         viewModelScope.launch {
             val card = runCatching { api.card(brief.id, lang) }.getOrNull()

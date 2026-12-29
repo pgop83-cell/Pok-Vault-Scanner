@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.pokevault.core.CardHints
+import com.pokevault.core.ScanGeometry
 import com.pokevault.scanner.AppViewModel
 import com.pokevault.scanner.CameraPreview
 import com.pokevault.scanner.ScanState
@@ -63,7 +64,11 @@ fun ScannerScreen(vm: AppViewModel) {
     var showManual by remember { mutableStateOf(false) }
 
     val analyzer = remember { CardTextAnalyzer(isPaused = { vm.isScannerPaused() }, onHints = { vm.onHints(it) }) }
-    DisposableEffect(Unit) { onDispose { analyzer.close() } }
+    DisposableEffect(Unit) {
+        vm.cardPhoto = analyzer::cardPhoto
+        vm.prepareCatalog()
+        onDispose { vm.cardPhoto = { null }; analyzer.close() }
+    }
 
     Box(Modifier.fillMaxSize()) {
         if (hasCamera) {
@@ -119,7 +124,7 @@ internal fun CardGuide(live: CardHints) {
             0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "marco"
         )
         val color by animateColorAsState(if (live.number != null) Color(0xFF3DF08A) else if (reading) Orange else Yellow, label = "color")
-        Canvas(Modifier.fillMaxWidth(0.74f).aspectRatio(63f / 88f)) {
+        Canvas(Modifier.fillMaxWidth(ScanGeometry.GUIDE_WIDTH).aspectRatio(63f / 88f)) {
             val r = 24.dp.toPx()
             val arm = size.width * .2f
             val grow = beat * 5.dp.toPx()
