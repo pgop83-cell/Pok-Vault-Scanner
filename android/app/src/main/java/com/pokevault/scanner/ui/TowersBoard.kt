@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -157,7 +159,7 @@ internal fun rememberSeconds(): State<Float> =
 @Composable
 internal fun TowersBoard(
     game: TowersGame, me: Side, nick: String, plan: Plan, replay: Replay?, footer: @Composable () -> Unit,
-    onReplayed: () -> Unit, onSend: ((Move) -> Unit)?, modifier: Modifier = Modifier, replayAt: Float? = null,
+    onReplayed: () -> Unit, onSend: ((Move) -> Unit)?, modifier: Modifier = Modifier, replayAt: Float? = null, guide: Boolean = false,
 ) {
     val time = rememberSeconds()
     val clock = remember(replay) { Animatable(0f) }
@@ -178,13 +180,15 @@ internal fun TowersBoard(
     val flying = if (replay == null && game.toMove != me) game.incoming else null
     val towers = remember { mutableStateMapOf<Pair<Side, Int>, LayoutCoordinates>() }
     var root by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // En los primeros turnos una mano señala lo siguiente que hay que tocar.
+    val finger = if (planning && guide) nextStep(game, me, plan) else null
     fun life(s: Side, lane: Int) = replay?.life(s, lane, t) ?: game.towers.getValue(s)[lane]
 
     BoxWithConstraints(modifier.fillMaxSize().onGloballyPositioned { root = it }) {
         // En móviles bajitos todo encoge un poco para que el botón de enviar quede a la vista.
         val small = maxHeight < 620.dp
-        val slot = if (small) 42.dp else 50.dp
-        val tower = ((maxHeight - if (small) 372.dp else 400.dp) / 2).coerceIn(66.dp, 128.dp)
+        val slot = if (small) 40.dp else 50.dp
+        val tower = ((maxHeight - if (small) 392.dp else 515.dp) / 2).coerceIn(54.dp, 128.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(if (small) 4.dp else 6.dp)) {
             // Rival
             if (!small) Text(nick, color = Color.White, fontWeight = FontWeight.Black, fontSize = 15.sp, maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(50)).background(RivalTower.darker(.2f)).padding(horizontal = 12.dp, vertical = 2.dp))
@@ -199,10 +203,11 @@ internal fun TowersBoard(
                             if (attacker != Move.NONE) {
                                 val fury = aid?.trick == Trick.FURY && aid.trickLane == lane
                                 Slot(
-                                    game.team(me)[attacker].clan, "⚔️${game.power(game.team(me)[attacker], if (planning) game.turn else game.turn - 1, fury)}",
+                                    game.team(me)[attacker], "⚔️${game.power(game.team(me)[attacker], if (planning) game.turn else game.turn - 1, fury)}",
                                     OrbState.READY, time, when { fury -> "⚡"; aid?.trick == Trick.MASK && aid.trickLane == lane -> "🎭"; else -> null },
                                 )
                             } else if (planning && target) Text("⚔️", fontSize = 24.sp, modifier = Modifier.graphicsLayer { alpha = .55f })
+                            if (finger == Step.Rival(lane)) Finger()
                         }
                     }
                 }
@@ -220,22 +225,23 @@ internal fun TowersBoard(
                             if (clash != null) {
                                 val a = game.team(me.other)[clash.attacker]
                                 if (hidden) Text("🎭 ⚔️?", fontSize = 22.sp, color = Ink, fontWeight = FontWeight.Black)
-                                else Slot(a.clan, "⚔️${game.power(a, game.turn - 1, clash.fury)}", OrbState.INCOMING, time, if (clash.fury) "⚡" else null)
+                                else Slot(a, "⚔️${game.power(a, game.turn - 1, clash.fury)}", OrbState.INCOMING, time, if (clash.fury) "⚡" else null)
                             }
                         }
                         Box(contentAlignment = Alignment.BottomCenter) {
                             TowerView(MyTower, life(me, lane), tower, time) { towers[me to lane] = it }
                             val d = if (planning) plan.move.defend[lane] else Move.NONE
-                            if (d != Move.NONE) Box(Modifier.padding(bottom = 22.dp)) { Slot(game.team(me)[d].clan, "🛡️${game.team(me)[d].defense}", OrbState.READY, time, null) }
+                            if (d != Move.NONE) Box(Modifier.padding(bottom = 22.dp)) { Slot(game.team(me)[d], "🛡️${game.team(me)[d].defense}", OrbState.READY, time, null) }
                             if (planning && plan.move.trick == Trick.REPAIR && plan.move.trickLane == lane) Text("🔨+${TowersGame.REPAIR}", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Green, modifier = Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(50)).background(Color.White).padding(horizontal = 5.dp))
                         }
+                        if (finger == Step.Mine(lane)) Finger()
                         if (planning) Forecast(clash, hidden)
                     }
                 }
             }
             if (planning) {
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    game.team(me).forEachIndexed { i, troop -> TroopCard(troop, plan.card == i, i in plan.move.defend, i in plan.move.attack, time, Modifier.weight(1f).testTag("carta$i")) { Sfx.play("pop"); plan.pickCard(i) } }
+                    game.team(me).forEachIndexed { i, troop -> TroopCard(troop, plan.card == i, i in plan.move.defend, i in plan.move.attack, small, finger == Step.Card(i), Modifier.weight(1f).testTag("carta$i")) { Sfx.play("pop"); plan.pickCard(i) } }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Trick.entries.forEach { k ->
@@ -254,7 +260,10 @@ internal fun TowersBoard(
                         }
                     } else {
                         CandyButton(plan.move.mood?.icon ?: "🙂+", Yellow, Modifier.width(74.dp), fontSize = 20.sp) { moods = true }
-                        CandyButton("¡Enviar turno!", Pink, Modifier.weight(1f).testTag("enviar"), enabled = game.problem(plan.move) == null, fontSize = 22.sp, minHeight = 60.dp) { onSend?.invoke(plan.move) }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.TopEnd) {
+                            CandyButton("¡Enviar turno!", Pink, Modifier.fillMaxWidth().testTag("enviar"), enabled = game.problem(plan.move) == null, fontSize = 22.sp, minHeight = 60.dp) { onSend?.invoke(plan.move) }
+                            if (finger == Step.Send) Finger()
+                        }
                     }
                 }
             } else if (replay == null) footer()
@@ -279,17 +288,20 @@ private fun TowerView(color: Color, life: Int, height: Dp, time: State<Float>, o
         Canvas(Modifier.size(height * .84f, height - 22.dp).onGloballyPositioned(onPlaced)) { drawTower(color, part, time.value) }
         Box(Modifier.width(height * .84f).height(20.dp), contentAlignment = Alignment.Center) {
             CandyBar(part, if (part > .4f) Green else PokeRed, height = 18.dp)
-            Text(if (life > 0) "$life" else "¡Derribada!", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Black)
+            Text(if (life > 0) "$life" else "¡Derribada!", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Black, maxLines = 1)
         }
     }
 }
 
 /** Una chispa con su número. Las chispas son los personajes de los juegos de la app: cada clan tiene la suya. */
 @Composable
-private fun Slot(clan: Clan, label: String, state: OrbState, time: State<Float>, extra: String?) {
+private fun Slot(troop: Troop, label: String, state: OrbState, time: State<Float>, extra: String?) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xE6FFFFFF)).padding(start = 2.dp, end = 7.dp)) {
-        Spark(clan, 40.dp, state, time)
-        Text(label + extra.orEmpty(), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Black, maxLines = 1)
+        Spark(troop.clan, 38.dp, state, time)
+        Column {
+            Text(label + extra.orEmpty(), color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Black, maxLines = 1)
+            Text(troop.name, color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 58.dp))
+        }
     }
 }
 
@@ -307,22 +319,67 @@ private fun Forecast(c: Clash?, hidden: Boolean) {
         c.damage == 0 -> "¡parado!" to Green
         else -> "-${c.damage}" to PokeRed
     }
-    Text(text, color = color, fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1)
+    Text(text, color = color, fontSize = 15.sp, fontWeight = FontWeight.Black, maxLines = 1)
+}
+
+/** Una carta de mi equipo, con la carátula que tiene en el baúl (o el emblema de su clan si no hay). */
+@Composable
+private fun TroopCard(t: Troop, selected: Boolean, defending: Boolean, attacking: Boolean, small: Boolean, finger: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val busy = defending || attacking
+    Box(modifier.graphicsLayer { translationY = if (selected) -8.dp.toPx() else 0f }, contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.fillMaxWidth().candySurface(if (selected) Color(0xFFFFE36B) else if (busy) Color(0xFFDDE3F0) else Color.White, clanColor(t.clan), 12.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
+                .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                // En móviles bajitos se ve solo la parte de arriba de la carta, que es donde está el dibujo.
+                Box(Modifier.fillMaxWidth().then(if (small) Modifier.height(42.dp) else Modifier).clip(RoundedCornerShape(8.dp)).background(clanColor(t.clan).copy(alpha = .35f)), contentAlignment = Alignment.Center) {
+                    Text(t.clan.icon, fontSize = 26.sp)
+                    DuelCard(t.imageUrl, t.clan, Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).graphicsLayer { alpha = if (busy) .4f else 1f }, large = false)
+                }
+                if (busy) Text(if (defending) "🛡️" else "⚔️", fontSize = 32.sp)
+            }
+            Text(t.name, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (small) Text("⚔️${t.attack} 🛡️${t.defense}", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Black, maxLines = 1)
+            else {
+                Text("⚔️ ${t.attack}", color = PokeRed.darker(.25f), fontSize = 17.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                Text("🛡️ ${t.defense}", color = Blue.darker(.35f), fontSize = 17.sp, fontWeight = FontWeight.Black, maxLines = 1)
+            }
+        }
+        if (finger) Finger()
+    }
+}
+
+/** Lo siguiente que conviene tocar, para quien está aprendiendo. */
+internal sealed interface Step {
+    data class Card(val i: Int) : Step
+    data class Rival(val lane: Int) : Step
+    data class Mine(val lane: Int) : Step
+    data object Send : Step
+}
+
+/** Primero defender una torre, luego atacar con lo que se pueda y al final enviar. */
+internal fun nextStep(g: TowersGame, me: Side, plan: Plan): Step? {
+    val m = plan.move
+    if (plan.trick != null) return null
+    val threats = (0 until LANES).filter { g.incoming != null && g.incoming!!.attack[it] != Move.NONE && g.towers.getValue(me)[it] > 0 }
+    val defendNow = threats.isNotEmpty() && m.defend.all { it == Move.NONE }
+    val targets = (0 until LANES).filter { g.towers.getValue(me.other)[it] > 0 && m.attack[it] == Move.NONE }
+    val more = targets.isNotEmpty() && m.attack.count { it != Move.NONE } < g.attacksAllowed
+    if (plan.card != null) return if (defendNow) Step.Mine(threats.first()) else if (more) Step.Rival(targets.first()) else null
+    val free = (0 until TowersGame.TEAM).filter { it !in m.defend && it !in m.attack }
+    if ((defendNow || more) && free.isNotEmpty()) {
+        val team = g.team(me)
+        return Step.Card(if (defendNow) free.maxBy { team[it].defense } else free.maxBy { team[it].attack })
+    }
+    return if (g.problem(m) == null) Step.Send else null
 }
 
 @Composable
-private fun TroopCard(t: Troop, selected: Boolean, defending: Boolean, attacking: Boolean, time: State<Float>, modifier: Modifier, onClick: () -> Unit) {
-    val busy = defending || attacking
-    Column(
-        modifier.graphicsLayer { translationY = if (selected) -8.dp.toPx() else 0f; alpha = if (busy) .6f else 1f }
-            .candySurface(if (selected) Color(0xFFFFE36B) else Color.White, clanColor(t.clan), 14.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
-            .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spark(t.clan, 44.dp, time = time)
-        Text(t.name, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(if (defending) "🛡️ defiende" else if (attacking) "⚔️ ataca" else "⚔️${t.attack} 🛡️${t.defense}", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-    }
+private fun Finger() {
+    val k by rememberInfiniteTransition(label = "mano").animateFloat(0f, 1f, infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "mano")
+    Text("👇", fontSize = 34.sp, modifier = Modifier.graphicsLayer { translationY = -30.dp.toPx() - k * 14.dp.toPx() })
 }
 
 /** Una frase que dice siempre qué se puede hacer ahora. */
@@ -377,6 +434,11 @@ private fun Shots(r: Replay, me: Side, t: Float, time: State<Float>, towers: Map
                 }
             }
         }
+        // El nombre de la carta viaja con su chispa.
+        if (at != null && k in 0f..1f) Text(
+            if (c.masked) "🎭 ${attacker.name}" else attacker.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            modifier = Modifier.offset { androidx.compose.ui.unit.IntOffset((at.x - 60.dp.toPx()).toInt(), (at.y + 32.dp.toPx()).toInt()) }.width(120.dp).clip(RoundedCornerShape(50)).background(Color(0xE6FFFFFF)).padding(horizontal = 8.dp)
+        )
         if (since in 0f..Replay.STEP) {
             val text = when { c.rebound > 0 -> "¡Rebota!"; c.damage == 0 -> "¡Parado!"; else -> "-${c.damage}" }
             Box(

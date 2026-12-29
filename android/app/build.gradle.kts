@@ -17,8 +17,8 @@ android {
         applicationId = "com.pokevault.scanner"
         minSdk = 24
         targetSdk = 36
-        versionCode = 12
-        versionName = "2.1.0-beta12"
+        versionCode = 13
+        versionName = "2.3.0-beta13"
 
         // Solo procesadores de móviles reales: el APK pesa mucho menos.
         ndk {

@@ -78,10 +78,16 @@ fun TowersScreen(vm: AppViewModel, onExit: () -> Unit, towers: TowersViewModel =
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(owner) { owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { towers.keepLooking() } }
 
+    // El tutorial sale solo la primera vez; luego está en el botón «?».
+    val prefs = LocalContext.current.getSharedPreferences("pokevault", android.content.Context.MODE_PRIVATE)
+    var tutorial by rememberSaveable { mutableStateOf(!prefs.getBoolean("torres_tutorial", false)) }
+    // La mano que señala acompaña los primeros turnos.
+    var guided by remember { mutableStateOf(prefs.getInt("torres_guia", 0)) }
+
     when (val s = ui) {
         TowersUi.List -> TowersList(
             matches, notice, joining, onNew = { towers.newGame(solo = false) }, onSolo = { towers.newGame(solo = true) },
-            onJoin = towers::join, onOpen = towers::open, onBack = back
+            onJoin = towers::join, onOpen = towers::open, onHelp = { tutorial = true }, onBack = back
         )
         is TowersUi.Pick -> TowersPick(cards.filter(DuelViewModel::canFight), onReady = towers::chooseTeam, onBack = back)
         is TowersUi.Board -> {
@@ -90,25 +96,30 @@ fun TowersScreen(vm: AppViewModel, onExit: () -> Unit, towers: TowersViewModel =
             if (game == null) LaunchedEffect(s) { towers.list() }
             else TowersMatchScreen(
                 game, m, drafting = s.draft != null, online = online,
-                onSend = towers::play, onSeen = { m?.let { towers.markSeen(it.code) } }, onRematch = { m?.let { towers.rematch(it.code) } },
+                onSend = { guided++; prefs.edit().putInt("torres_guia", guided).apply(); towers.play(it) }, guide = guided < GUIDED_TURNS && !tutorial, onSeen = { m?.let { towers.markSeen(it.code) } }, onRematch = { m?.let { towers.rematch(it.code) } },
                 onFinished = { won -> if (m != null && towers.claimReward(m.code)) vm.duelFinished(won) },
                 onRename = { n -> m?.let { towers.rename(it.code, n) } }, onDelete = { m?.let { towers.delete(it.code) } }, onBack = back,
             )
         }
     }
+    if (tutorial) TowersTutorial { practice ->
+        prefs.edit().putBoolean("torres_tutorial", true).apply()
+        tutorial = false
+        if (practice) towers.newGame(solo = true)
+    }
 }
+
+private const val GUIDED_TURNS = 3
 
 // ---------- Lista de partidas ----------
 
 @Composable
 internal fun TowersList(
-    matches: List<TowersMatch>, notice: String?, joining: Boolean, onNew: () -> Unit, onSolo: () -> Unit, onJoin: (String) -> Unit, onOpen: (String) -> Unit, onBack: () -> Unit,
+    matches: List<TowersMatch>, notice: String?, joining: Boolean, onNew: () -> Unit, onSolo: () -> Unit, onJoin: (String) -> Unit, onOpen: (String) -> Unit, onHelp: () -> Unit, onBack: () -> Unit,
 ) {
-    var help by rememberSaveable { mutableStateOf(false) }
     var code by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        ScreenHeader("Guerra de Torres", onBack) { CandyButton("?", Orange, Modifier.size(50.dp), fontSize = 24.sp, minHeight = 50.dp) { help = !help } }
-        if (help || matches.isEmpty()) TowersRules()
+        ScreenHeader("Guerra de Torres", onBack) { CandyButton("?", Orange, Modifier.size(50.dp), fontSize = 24.sp, minHeight = 50.dp, onClick = onHelp) }
         notice?.let {
             Text(it, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().candySurface(PokeRed, PokeRed.darker(), 16.dp).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 16.dp))
         }
@@ -170,21 +181,6 @@ internal fun ago(at: Long, now: Long = System.currentTimeMillis()): String {
     }
 }
 
-@Composable
-private fun TowersRules() = CandyPanel {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Derriba dos torres de tu rival antes de que él derribe dos tuyas.", color = Ink, fontWeight = FontWeight.Black, fontSize = 16.sp)
-        listOf(
-            "👀 En tu turno ves qué te ataca y a qué torre.",
-            "🛡️⚔️ Cada carta hace una sola cosa: defender una torre tuya o atacar una del rival.",
-            "💌 Envías el turno y la partida espera a tu rival, aunque tarde días.",
-            "☀️ Sol gana a 🌿 Bosque, 🌿 a 🌊 Mar y 🌊 a ☀️. Si defiendes con el que gana, ¡el ataque rebota!",
-            "🔨 Reparar cura una torre, ⚡ Furia pega más y 🎭 Disfraz esconde quién ataca. Cada uno, una vez por partida.",
-            "🔥 Los golpes son más fuertes en cada ronda.",
-        ).forEach { Text(it, color = Ink, fontSize = 14.sp) }
-    }
-}
-
 // ---------- Elegir equipo ----------
 
 @Composable
@@ -240,7 +236,7 @@ internal fun TowersPick(cards: List<CardEntity>, onReady: (List<CardEntity>) -> 
 @Composable
 internal fun TowersMatchScreen(
     game: TowersGame, match: TowersMatch?, drafting: Boolean, online: Boolean, onSend: (com.pokevault.core.towers.Move) -> Unit, onSeen: () -> Unit, onRematch: () -> Unit,
-    onFinished: (won: Boolean) -> Unit, onRename: (String) -> Unit, onDelete: () -> Unit, onBack: () -> Unit, replayAt: Float? = null, startPlan: Plan? = null,
+    onFinished: (won: Boolean) -> Unit, onRename: (String) -> Unit, onDelete: () -> Unit, onBack: () -> Unit, replayAt: Float? = null, startPlan: Plan? = null, guide: Boolean = false,
 ) {
     val me = match?.me ?: com.pokevault.core.towers.Side.HOST
     val nick = match?.nick ?: "Tu rival"
@@ -269,7 +265,7 @@ internal fun TowersMatchScreen(
         }
         TowersBoard(
             game, me, nick, plan, replay, footer = { Footer(game, match, online, onRematch, onBack) }, onReplayed = { watched = true; onSeen() },
-            onSend = onSend.takeIf { !game.over && match?.broken == null && (drafting || game.toMove == me) }, modifier = Modifier.weight(1f).padding(top = 4.dp), replayAt = replayAt,
+            onSend = onSend.takeIf { !game.over && match?.broken == null && (drafting || game.toMove == me) }, modifier = Modifier.weight(1f).padding(top = 4.dp), replayAt = replayAt, guide = guide,
         )
     }
     if (menu && match != null) MatchMenu(match, onRename, onDelete) { menu = false }
