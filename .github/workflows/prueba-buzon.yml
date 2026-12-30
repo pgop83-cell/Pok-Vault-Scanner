@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 env:
-  PASADA: dejar
+  PASADA: recoger
   CODIGO: P8D7NA
 jobs:
   buzon:
