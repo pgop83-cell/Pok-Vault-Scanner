@@ -837,7 +837,7 @@
         break;
       case 'attack': {
         const k = opts.swing || 0;
-        dx = k * 26; rot = k * 0.15; sx = 1 + k * 0.05;
+        dx = k * 48; dy = -k * 6; rot = k * 0.18; sx = 1 + k * 0.08;
         flip = true;
         break;
       }
@@ -1158,9 +1158,28 @@
 
   // ---------- minijuego: toques con la pokéball ----------
   const G = { ball: null, score: 0, over: false, endAt: 0, hit: null };
+  // aviso grande (no un mensajito) cuando no puede jugar o entrenar
+  function canExercise(minEnergy, what) {
+    if (S.ceremony !== CER_NONE || isEgg()) return false;
+    if (S.sleeping) {
+      openDialog(`💤 ${petName()} está dormido. ¿Lo despiertas para ${what}?`, [
+        { label: '☀️ Despertar', cls: 'btn-primary', fn: () => toggleLight() },
+        { label: 'Dejarlo dormir', cls: 'btn-secondary' }
+      ]);
+      return false;
+    }
+    if (S.energy < minEnergy) {
+      openDialog(`😴 ${petName()} está muy cansado para ${what}. Ponlo a dormir un rato y recuperará la energía.`, [
+        { label: '🌙 Dormir ahora', cls: 'btn-primary', fn: () => toggleLight() },
+        { label: 'Vale', cls: 'btn-secondary' }
+      ]);
+      return false;
+    }
+    return true;
+  }
+
   function startGame() {
-    if (!guardAwake()) return;
-    if (S.energy < 10) { toast('😴 Está muy cansado para jugar. ¡A dormir!'); return; }
+    if (!canExercise(10, 'jugar')) return;
     T.mode = 'game';
     G.ball = { x: 120 + rnd(120), y: 60, vx: (Math.random() < 0.5 ? -1 : 1) * 1.6, vy: 0 };
     G.score = 0; G.over = false; G.endAt = 0; G.hit = null;
@@ -1236,30 +1255,41 @@
   }
 
   // ---------- saco de entrenamiento ----------
-  const TR = { hits: 0, endAt: 0, swingAt: 0, done: false };
+  const TR = { hits: 0, endAt: 0, startAt: 0, swingAt: 0, done: false, pows: [] };
   const TRAIN_MS = 10000;
   function startTraining() {
-    if (!guardAwake()) return;
-    if (S.energy < 12) { toast('😴 Está muy cansado para entrenar. ¡A dormir!'); return; }
+    if (!canExercise(12, 'entrenar')) return;
     T.mode = 'train';
-    TR.hits = 0; TR.endAt = now() + TRAIN_MS; TR.swingAt = 0; TR.done = false;
-    T.petX = 130;
+    // el reloj empieza con el primer golpe, para que se entienda qué hay que hacer
+    TR.hits = 0; TR.endAt = 0; TR.startAt = now(); TR.swingAt = 0; TR.done = false; TR.pows = [];
+    T.petX = 165;
     refreshUi();
+    document.querySelector('.pet-stage')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   function trainTap() {
     if (TR.done) return;
+    const t = now();
+    if (!TR.endAt) TR.endAt = t + TRAIN_MS;
     TR.hits++;
-    TR.swingAt = now();
+    TR.swingAt = t;
+    TR.pows.push({ at: t, x: 238 + rnd(30), y: 120 + rnd(70), txt: ['¡POW!', '¡PAM!', '¡ZAS!', '¡BUM!'][rnd(4)] });
+    if (TR.pows.length > 6) TR.pows.shift();
     sfx('hit');
-    vibrate(8);
+    vibrate(12);
   }
   function drawTrain(t) {
     drawScene(t);
-    const left = Math.max(0, TR.endAt - t);
-    const swing = Math.max(0, 1 - (t - TR.swingAt) / 300);
+    const started = TR.endAt > 0;
+    const left = started ? Math.max(0, TR.endAt - t) : TRAIN_MS;
+    const since = t - TR.swingAt;
+    const swing = TR.swingAt ? Math.max(0, 1 - since / 260) : 0;
+    // golpe: sale rápido hacia el saco y vuelve
+    const punch = TR.swingAt && since < 260 ? Math.sin(Math.min(1, since / 260) * Math.PI) : 0;
+    // nadie toca: tras 15 s sin empezar, se cancela
+    if (!started && t - TR.startAt > 15000) { T.mode = 'home'; refreshUi(); return; }
     ctx.save();
-    ctx.translate(250, 80);
-    ctx.rotate(Math.sin((t - TR.swingAt) / 60) * 0.25 * swing);
+    ctx.translate(255, 80);
+    ctx.rotate(Math.sin(since / 70) * 0.45 * swing);
     ctx.strokeStyle = '#555'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(0, -80); ctx.lineTo(0, 10); ctx.stroke();
     ctx.fillStyle = '#c0392b';
@@ -1267,17 +1297,43 @@
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-26, 10, 52, 120, 18) : ctx.rect(-26, 10, 52, 120); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#e8e2d0'; ctx.fillRect(-26, 56, 52, 10);
     ctx.restore();
-    drawPet(ctx, S.speciesId, S.shiny, swing > 0.2 ? 'attack' : 'idle', T.petX, GROUND + 8, t, { swing, frameTime: swing > 0.2 ? (t - TR.swingAt) : undefined });
+    drawPet(ctx, S.speciesId, S.shiny, punch > 0 ? 'attack' : 'idle', T.petX, GROUND + 8, t, { swing: punch });
 
+    // onomatopeyas en el saco
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2a2a36'; ctx.lineWidth = 5;
-    ctx.font = 'bold 34px sans-serif';
-    ctx.strokeText(`🥊 ${TR.hits}`, 180, 46); ctx.fillText(`🥊 ${TR.hits}`, 180, 46);
-    ctx.font = 'bold 14px sans-serif'; ctx.lineWidth = 3;
-    const txt = TR.done ? '¡Tiempo!' : `¡Toca rápido! ${(left / 1000).toFixed(1)} s`;
-    ctx.strokeText(txt, 180, 70); ctx.fillText(txt, 180, 70);
+    TR.pows = TR.pows.filter((p) => t - p.at < 600);
+    TR.pows.forEach((p) => {
+      const k = (t - p.at) / 600;
+      ctx.save();
+      ctx.globalAlpha = 1 - k;
+      ctx.translate(p.x, p.y - k * 20);
+      ctx.scale(0.8 + k * 0.6, 0.8 + k * 0.6);
+      ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#b3262f'; ctx.lineWidth = 5;
+      ctx.font = 'bold 26px sans-serif';
+      ctx.strokeText(p.txt, 0, 0); ctx.fillText(p.txt, 0, 0);
+      ctx.restore();
+    });
 
-    if (!TR.done && left <= 0) {
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2a2a36'; ctx.lineWidth = 5;
+    const pop = swing * 0.25;
+    ctx.save();
+    ctx.translate(180, 42); ctx.scale(1 + pop, 1 + pop);
+    ctx.font = 'bold 34px sans-serif';
+    ctx.strokeText(`🥊 ${TR.hits}`, 0, 0); ctx.fillText(`🥊 ${TR.hits}`, 0, 0);
+    ctx.restore();
+    ctx.font = 'bold 16px sans-serif'; ctx.lineWidth = 4;
+    let txt;
+    if (TR.done) txt = '¡Tiempo!';
+    else if (!started) txt = Math.floor(t / 500) % 2 ? '👆 ¡Toca la pantalla para golpear!' : '👆 ¡Toca muy rápido!';
+    else txt = `¡Más rápido! ${(left / 1000).toFixed(1)} s`;
+    ctx.strokeText(txt, 180, 72); ctx.fillText(txt, 180, 72);
+    // barra de tiempo
+    if (started && !TR.done) {
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(60, 82, 240, 8);
+      ctx.fillStyle = left < 3000 ? '#ff5a5f' : '#22b573'; ctx.fillRect(60, 82, 240 * left / TRAIN_MS, 8);
+    }
+
+    if (started && !TR.done && left <= 0) {
       TR.done = true;
       setTimeout(() => {
         const hits = TR.hits;
@@ -1294,6 +1350,7 @@
     const t = now();
     ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
     ctx.clearRect(0, 0, W, H);
+    ctx.lineJoin = 'round';
     try {
       if (T.mode === 'game') drawGame(t);
       else if (T.mode === 'train') drawTrain(t);
@@ -1318,7 +1375,7 @@
   function onCanvasDown(ev) {
     const p = canvasPoint(ev);
     if (T.mode === 'game') { gameTap(p.x, p.y); return; }
-    if (T.mode === 'train') { trainTap(); return; }
+    if (T.mode === 'train') return; // lo cuenta el oyente de toda la pantalla
     if (S.starterPick) return;
     if (isEgg()) { eggTap(); return; }
     if (S.ceremony !== CER_NONE || evolving()) return;
@@ -1555,6 +1612,13 @@
     });
     renderStarter();
     window.addEventListener('resize', fitCanvas);
+    // durante el entrenamiento vale tocar en cualquier parte de la pantalla
+    document.addEventListener('pointerdown', (ev) => {
+      if (T.mode !== 'train' || !T.active) return;
+      if (ev.target.closest && ev.target.closest('#petDialog')) return;
+      ev.preventDefault();
+      trainTap();
+    }, { passive: false });
   }
 
   // lienzo a la resolución real de la pantalla (nítido en móviles con mucha densidad)
