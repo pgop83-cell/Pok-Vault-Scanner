@@ -105,6 +105,10 @@ object Pricing {
 }
 
 object Matching {
+    private val digitalSet = Regex("^(?:[A-Z]\\d+[a-z]?|P-[A-Z])-")
+
+    /** Cartas del juego de móvil (TCG Pocket: "A1-001", "P-A-012"), que no existen en papel. */
+    fun isDigitalOnly(cardId: String): Boolean = digitalSet.containsMatchIn(cardId)
 
     /** Candidatas cuyo número coincide con el leído. */
     fun filterByNumber(briefs: List<TcgBrief>, number: String?): List<TcgBrief> {
@@ -147,49 +151,68 @@ object Matching {
 }
 
 /**
- * Junta las lecturas de varios fotogramas y decide cuándo hay datos suficientes.
- * Un dato se da por bueno cuando aparece igual en al menos [minVotes] fotogramas.
+ * Junta las lecturas de los últimos fotogramas. Los antiguos caducan solos, así que
+ * al cambiar de carta no se mezclan los datos de la anterior.
  */
-class HintAccumulator(private val minVotes: Int = 2, private val maxFrames: Int = 12) {
-    private val names = mutableMapOf<String, Int>()
-    private val hps = mutableMapOf<Int, Int>()
-    private val numbers = mutableMapOf<Pair<String, String?>, Int>()
-    private val kinds = mutableMapOf<CardKind, Int>()
-    var frames = 0
-        private set
+class HintAccumulator(private val minVotes: Int = 2, private val window: Int = 12) {
+    private val recent = ArrayDeque<CardHints>()
 
-    fun reset() {
-        names.clear(); hps.clear(); numbers.clear(); kinds.clear(); frames = 0
-    }
+    /** Fotogramas con algo leído de los que aún cuentan. */
+    val frames: Int get() = recent.count { !it.isEmpty }
 
+    fun reset() = recent.clear()
+
+    /** Hay que llamarla también con los fotogramas vacíos, para que caduque lo anterior. */
     fun add(h: CardHints) {
-        if (h.isEmpty) return
-        frames++
-        h.name?.let { names[it] = (names[it] ?: 0) + 1 }
-        h.hp?.let { hps[it] = (hps[it] ?: 0) + 1 }
-        h.number?.let { val k = it to h.total; numbers[k] = (numbers[k] ?: 0) + 1 }
-        kinds[h.kind] = (kinds[h.kind] ?: 0) + 1
+        recent.addLast(h)
+        while (recent.size > window) recent.removeFirst()
     }
 
-    private fun <K> best(m: Map<K, Int>): K? = m.maxByOrNull { it.value }?.takeIf { it.value >= minVotes }?.key
+    private fun <K : Any> votes(of: (CardHints) -> K?): Map<K, Int> {
+        val m = LinkedHashMap<K, Int>()
+        // De más nuevo a más viejo: en caso de empate gana lo último leído.
+        for (h in recent.reversed()) of(h)?.let { m[it] = (m[it] ?: 0) + 1 }
+        return m
+    }
+
+    private fun <K : Any> best(m: Map<K, Int>, min: Int): K? = m.maxByOrNull { it.value }?.takeIf { it.value >= min }?.key
+
+    /** Lecturas distintas de "número/total/colección" con sus votos, primero la más repetida. */
+    fun numbers(): List<Pair<NumberRead, Int>> =
+        votes { h -> h.number?.let { NumberRead(it, h.total, h.setId) } }.toList().sortedByDescending { it.second }
+
+    /** Posibles nombres con su peso, primero el más repetido. */
+    fun names(): List<Pair<String, Float>> {
+        val m = LinkedHashMap<String, Float>()
+        for (h in recent.reversed()) {
+            h.name?.let { m[it] = (m[it] ?: 0f) + 1f }
+            h.moreNames.forEachIndexed { i, n -> m[n] = (m[n] ?: 0f) + 0.5f / (i + 1) }
+        }
+        return m.toList().sortedByDescending { it.second }.take(6)
+    }
 
     fun current(): CardHints {
-        val num = best(numbers)
+        val num = numbers().firstOrNull()?.takeIf { it.second >= minVotes }?.first
         return CardHints(
-            name = best(names) ?: names.maxByOrNull { it.value }?.key,
-            hp = best(hps),
-            number = num?.first,
-            total = num?.second,
-            kind = kinds.maxByOrNull { it.value }?.key ?: CardKind.POKEMON,
+            name = best(votes { it.name }, 1),
+            hp = best(votes { it.hp }, minVotes),
+            number = num?.number,
+            total = num?.total,
+            kind = best(votes { h -> h.kind.takeIf { !h.isEmpty } }, 1) ?: CardKind.POKEMON,
+            setId = num?.setId,
         )
     }
 
-    /** Listo para buscar: número confirmado, o nombre confirmado tras varios fotogramas. */
+    /**
+     * Listo para buscar sin catálogo: número confirmado, o el nombre tras muchos fotogramas.
+     * El número es lo que dice qué carta exacta es, por eso se le da tiempo.
+     */
     fun isReady(): Boolean {
         val c = current()
-        if (c.number != null && best(names) != null) return true
-        if (c.number != null && frames >= 4) return true
-        if (best(names) != null && frames >= maxFrames / 2) return true
-        return frames >= maxFrames && c.name != null
+        val nameSeen = (votes { it.name }.values.maxOrNull() ?: 0) >= minVotes
+        if (c.number != null && c.name != null && (nameSeen || frames >= 4)) return true
+        return frames >= window && c.name != null
     }
 }
+
+data class NumberRead(val number: String, val total: String?, val setId: String? = null)

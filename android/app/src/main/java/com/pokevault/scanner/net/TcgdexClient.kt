@@ -1,6 +1,7 @@
 package com.pokevault.scanner.net
 
 import com.pokevault.core.CardKind
+import com.pokevault.core.Matching
 import com.pokevault.core.TcgBrief
 import com.pokevault.core.TcgCard
 import com.pokevault.core.Variant
@@ -39,11 +40,11 @@ class TcgdexClient {
 
     private val base = "https://api.tcgdex.net/v2"
 
-    private fun get(url: String): String {
+    private fun get(url: String, readTimeout: Int = 10000): String {
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 8000
-            conn.readTimeout = 10000
+            conn.readTimeout = readTimeout
             conn.setRequestProperty("User-Agent", "PokeVault-Android")
             conn.setRequestProperty("Accept", "application/json")
             val code = conn.responseCode
@@ -59,10 +60,13 @@ class TcgdexClient {
 
     /** Busca cartas cuyo nombre contiene [name]. */
     suspend fun search(name: String, lang: String): List<TcgBrief> = withContext(Dispatchers.IO) {
-        val body = get("$base/$lang/cards?name=${enc(name)}")
-        if (body.isBlank() || !body.trimStart().startsWith("[")) return@withContext emptyList()
+        parseBriefs(get("$base/$lang/cards?name=${enc(name)}"))
+    }
+
+    fun parseBriefs(body: String): List<TcgBrief> {
+        if (body.isBlank() || !body.trimStart().startsWith("[")) return emptyList()
         val arr = JSONArray(body)
-        (0 until arr.length()).mapNotNull { i ->
+        return (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             TcgBrief(
                 id = o.optString("id"),
@@ -70,8 +74,11 @@ class TcgdexClient {
                 name = o.optString("name"),
                 image = o.optStringOrNull("image"),
             )
-        }.filter { it.id.isNotEmpty() }
+        }.filter { it.id.isNotEmpty() && !Matching.isDigitalOnly(it.id) }
     }
+
+    /** Texto con la lista completa de cartas de un idioma (unos pocos MB). */
+    suspend fun allCardsJson(lang: String): String = withContext(Dispatchers.IO) { get("$base/$lang/cards", readTimeout = 60000) }
 
     /** Todas las colecciones, de la más nueva a la más antigua. */
     suspend fun sets(lang: String): List<SetInfo> = withContext(Dispatchers.IO) {

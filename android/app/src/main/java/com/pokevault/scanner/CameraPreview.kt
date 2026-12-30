@@ -6,6 +6,7 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -23,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -53,14 +55,21 @@ fun CameraPreview(
         val providerFuture = ProcessCameraProvider.getInstance(context)
         providerFuture.addListener({
             val provider = providerFuture.get()
-            val preview = Preview.Builder().build().also {
+            val preview = Preview.Builder()
+                .setResolutionSelector(
+                    ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build()
+                )
+                .build().also {
                 it.setSurfaceProvider(previewView.surfaceProvider)
             }
             val analysis = ImageAnalysis.Builder()
                 .setResolutionSelector(
                     ResolutionSelector.Builder()
+                        // Mismo encuadre que la vista previa, y con detalle suficiente para el número,
+                        // que en la carta mide poco más de un milímetro.
+                        .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
                         .setResolutionStrategy(
-                            ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                            ResolutionStrategy(Size(2560, 1920), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
                         )
                         .build()
                 )
@@ -70,7 +79,11 @@ fun CameraPreview(
             provider.unbindAll()
             camera = runCatching {
                 provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
-            }.getOrNull()
+            }.getOrNull()?.also { cam ->
+                // Con algo de zoom el móvil queda más lejos de la carta: muchos no enfocan a menos de 10 cm.
+                val max = cam.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
+                cam.cameraControl.setZoomRatio(minOf(1.5f, max))
+            }
         }, ContextCompat.getMainExecutor(context))
         onDispose {
             if (providerFuture.isDone) runCatching { providerFuture.get().unbindAll() }
@@ -95,7 +108,7 @@ fun CameraPreview(
                     }
                 }
             },
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().onSizeChanged { if (it.height > 0) analyzer.viewAspect = it.width.toFloat() / it.height }
         )
         FilledTonalButton(
             onClick = {

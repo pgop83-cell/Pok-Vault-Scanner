@@ -243,6 +243,22 @@ def icon_duel():
     return s
 
 
+def icon_towers():
+    """Torre de Guerra de Torres, con su bandera y dos ventanas que hacen de ojos."""
+    s = Svg(256, 256)
+    wall = s.grad((0, '#BFA6FF'), (.5, '#8E6CEF'), (1, '#5B35B8'))
+    s.path('M130,16 V64', 'none', INK, 12)
+    s.path('M132,18 Q160,8 196,26 Q170,34 186,54 Q156,42 132,52Z', s.grad((0, '#FF9DB0'), (1, '#F0355F')), INK, 8)
+    s.path('M66,112 H190 L202,226 Q202,238 190,238 H66 Q54,238 54,226Z', wall, INK, 11)
+    s.path('M44,64 H78 V84 H111 V64 H145 V84 H178 V64 H212 V108 Q212,122 198,122 H58 Q44,122 44,108Z', s.grad((0, '#E3D6FF'), (1, '#9F7DF5')), INK, 11)
+    s.path('M72,132 H84 L78,224 H66Z', '#fff', extra='opacity=".35"')
+    for x in (100, 156):
+        s.ellipse(x, 158, 13, 17, '#fff', INK, 6)
+        s.circle(x + 2, 161, 6, INK)
+    s.path('M98,238 V212 Q98,188 128,188 Q158,188 158,212 V238Z', s.grad((0, '#FFE04D'), (1, '#F08A00')), INK, 9)
+    return s
+
+
 def icon_gift():
     s = Svg(256, 256)
     s.rect(44, 116, 168, 116, 20, s.grad((0, '#6FE8FF'), (1, '#1C8FE0')), INK, 10)
@@ -513,7 +529,7 @@ def world_espacio():
 ART = {
     'nav_home': icon_home,
     'nav_scan': icon_scan, 'nav_vault': icon_vault, 'nav_sets': icon_sets, 'nav_pet': icon_pet, 'nav_settings': icon_settings,
-    'star': icon_star, 'duel': icon_duel, 'gift': icon_gift, 'balloon': balloon,
+    'star': icon_star, 'duel': icon_duel, 'towers': icon_towers, 'gift': icon_gift, 'balloon': balloon,
     'chest': chest_closed, 'chest_open': chest_open,
     'world_pradera': world_pradera, 'world_playa': world_playa, 'world_dulce': world_dulce,
     'world_cristal': world_cristal, 'world_espacio': world_espacio,

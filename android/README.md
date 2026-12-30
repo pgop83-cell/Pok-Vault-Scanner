@@ -23,6 +23,19 @@ campo, así que aguanta conexiones lentas. También se puede practicar contra la
 Las reglas y la conexión están en `core/.../duel` y se prueban sin móvil: `./gradlew :core:test`.
 Para probar también internet: `DUEL_TEST_BROKERS=public ./gradlew :core:test`.
 
+## Guerra de Torres (por turnos, sin coincidir)
+Juego propio para cuando los niños no están conectados a la vez. Cada uno tiene tres torres y cinco cartas
+leídas con la cámara (si faltan, las completan ayudantes). En su turno ve los ataques que le llegan y cada
+carta defiende o ataca. Gana quien derribe dos torres. Quien crea la partida ya envía su primer ataque.
+- La partida es la lista de turnos, sin azar: los dos móviles la repiten y llegan al mismo resultado (`core/.../towers`).
+- **Buzón:** cada móvil deja la partida entera, cifrada con el código, como mensaje retenido en los dos servidores
+  MQTT públicos. No prometen guardarla: cada móvil conserva su copia y la vuelve a dejar si falta, al abrir el juego o
+  en la revisión de cada media hora (`TowersWorker`), que también avisa de «¡Te toca!».
+- La fila de abajo enseña la carátula del baúl. El tutorial (`ui/TowersTutorial.kt`) sale la primera vez y con «?»; una mano guía los tres
+  primeros turnos. Lo que vuela son nuestras chispas de clan, con el nombre de la carta elegida.
+- Las partidas se guardan aparte de las cartas (`data/TowersStore.kt`) y no van en la copia de seguridad.
+- El nombre del rival se queda en el móvil y los saludos son fijos: no viaja texto escrito por el niño.
+
 ## Compilar a mano
 ```
 cd android

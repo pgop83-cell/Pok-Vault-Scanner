@@ -17,8 +17,8 @@ android {
         applicationId = "com.pokevault.scanner"
         minSdk = 24
         targetSdk = 36
-        versionCode = 10
-        versionName = "2.0.0-beta10"
+        versionCode = 13
+        versionName = "2.3.0-beta13"
 
         // Solo procesadores de móviles reales: el APK pesa mucho menos.
         ndk {
@@ -106,6 +106,9 @@ dependencies {
 
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-gif:2.7.0")
+
+    // Mirar de vez en cuando si el rival ya ha respondido, con la app cerrada
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     // Mascota (página web incluida en el APK)
     implementation("androidx.webkit:webkit:1.12.1")
